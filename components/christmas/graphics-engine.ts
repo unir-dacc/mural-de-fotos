@@ -231,7 +231,7 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
   stand.add(tree.model, gifts.boxes, contactShadow(glow, .32 + graphics.occlusion * .68));
   if (!cinema && renderer.shadowMap.enabled) stand.add(ambientShadow);
   if (floor) scene.add(floor);
-  const snowCount = cinema ? graphics.particles : Math.round(graphics.particles * .55);
+  const snowCount = Math.round(graphics.particles * (cinema ? 1 : .55));
   const snow = createSnow(snowCount, !cinema && !dark);
   const atmosphere = cinema && graphics.atmosphere > 0 ? createAtmosphere(graphics.atmosphere) : null;
   if (atmosphere) scene.add(atmosphere.veil);
@@ -265,7 +265,11 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
         }
         texture.colorSpace = SRGBColorSpace;
         const { width, height } = texture.image;
-        const mounted = createHangingFrame(photo, index, texture, Math.max(.55, Math.min(2.6, width / height)));
+        if (width <= 0 || height <= 0) {
+          texture.dispose();
+          return;
+        }
+        const mounted = createHangingFrame(photo, index, texture, width / height);
         photoFrames.push(mounted);
         photoGroup.add(mounted.group);
         requestFrame();
@@ -284,9 +288,10 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
   let height = 1;
   let dpr = 1;
   let lastSample = 0;
-  let nextAdaptiveCheck = 0;
+  let nextAdaptiveCheck = performance.now() + 1500;
   let lastShadow = -1;
   let visible = true;
+  let paused = false;
   let contextLost = false;
   let listener: ((sample: PerformanceSample) => void) | undefined;
   const frameTimes: number[] = [];
@@ -358,7 +363,7 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
       const hits = ray.intersectObjects([...gifts.contacts, ...photoFrames.map(({ frame }) => frame)]);
       canvas.style.cursor = hits.length ? "pointer" : "default";
     }
-    requestFrame();
+    if (motion) requestFrame();
   }
 
   function leavePointer() { pointerInside = false; }
@@ -392,7 +397,7 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
 
   function frame(timestamp: number) {
     animation = 0;
-    if (disposed || contextLost || !visible || document.hidden) return;
+    if (disposed || contextLost || paused || !visible || document.hidden) return;
     const hasInterval = previousTimestamp > 0;
     const rawMs = hasInterval ? timestamp - previousTimestamp : 16.67;
     previousTimestamp = timestamp;
@@ -462,8 +467,8 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
       frameTimes.push(rawMs);
       if (frameTimes.length > 120) frameTimes.shift();
     }
-    if (automatic && motion && time > 3 && timestamp - nextAdaptiveCheck > 2200 && frameTimes.length > 24) {
-      nextAdaptiveCheck = timestamp;
+    if (automatic && motion && timestamp >= nextAdaptiveCheck && frameTimes.length >= 8) {
+      nextAdaptiveCheck = timestamp + 2200;
       const mean = frameTimes.reduce((sum, sample) => sum + sample, 0) / frameTimes.length;
       const next = mean > 24 ? Math.max(.6, limitedDpr - .10) : mean < 17.2 ? Math.min(1, limitedDpr + .05) : limitedDpr;
       if (next !== limitedDpr) {
@@ -490,7 +495,7 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
   }
 
   function requestFrame() {
-    if (!animation && visible && !document.hidden && !contextLost && !disposed) animation = requestAnimationFrame(frame);
+    if (!animation && !paused && visible && !document.hidden && !contextLost && !disposed) animation = requestAnimationFrame(frame);
   }
 
   function pause() {
@@ -530,6 +535,11 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
   return {
     setPhotos,
     setGift,
+    setPaused(value: boolean) {
+      paused = value;
+      if (paused) pause();
+      else requestFrame();
+    },
     setMonitor(callback?: (sample: PerformanceSample) => void) {
       listener = callback;
       requestFrame();

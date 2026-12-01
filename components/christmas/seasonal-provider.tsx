@@ -3,16 +3,18 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { defaults, effectiveGraphics, isChristmas, preferenceKey, readPreferences, type Graphics, type Preferences } from "@/lib/christmas/preferences";
 
-const SeasonalContext = createContext({
-  preferences: defaults,
-  active: false,
-  cinema: false,
-  openCinema: () => {},
-  closeCinema: () => {},
-  motion: false,
-  graphics: effectiveGraphics(defaults, false),
-  update: (_patch: Partial<Preferences>) => {},
-});
+type SeasonalState = {
+  preferences: Preferences;
+  active: boolean;
+  cinema: boolean;
+  motion: boolean;
+  graphics: Graphics;
+  openCinema: () => void;
+  closeCinema: () => void;
+  update: (patch: Partial<Preferences>) => void;
+};
+
+const SeasonalContext = createContext<SeasonalState | null>(null);
 
 export function SeasonalProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState(defaults);
@@ -23,9 +25,6 @@ export function SeasonalProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
-    let stored: string | null = null;
-    try { stored = localStorage.getItem(preferenceKey); } catch {}
-    setPreferences(readPreferences(stored));
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     const compactScreen = matchMedia("(max-width: 900px), (pointer: coarse)");
     const synchronize = () => {
@@ -33,13 +32,21 @@ export function SeasonalProvider({ children }: { children: ReactNode }) {
       setCompact(compactScreen.matches);
       setNow(new Date());
     };
-    synchronize();
-    setReady(true);
+    const initialize = requestAnimationFrame(() => {
+      let stored: string | null = null;
+      try { stored = localStorage.getItem(preferenceKey); } catch {
+        // Storage can be unavailable in restricted browsing modes.
+      }
+      setPreferences(readPreferences(stored));
+      synchronize();
+      setReady(true);
+    });
     reducedMotion.addEventListener("change", synchronize);
     compactScreen.addEventListener("change", synchronize);
     window.addEventListener("focus", synchronize);
     const timer = window.setInterval(synchronize, 30_000);
     return () => {
+      cancelAnimationFrame(initialize);
       reducedMotion.removeEventListener("change", synchronize);
       compactScreen.removeEventListener("change", synchronize);
       window.removeEventListener("focus", synchronize);
@@ -65,7 +72,9 @@ export function SeasonalProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!ready) return;
-    try { localStorage.setItem(preferenceKey, JSON.stringify(preferences)); } catch {}
+    try { localStorage.setItem(preferenceKey, JSON.stringify(preferences)); } catch {
+      // The controls still work for this session.
+    }
   }, [preferences, ready]);
 
   return (
@@ -73,11 +82,18 @@ export function SeasonalProvider({ children }: { children: ReactNode }) {
       active, cinema: active && cinema, preferences, motion, graphics,
       openCinema: () => setCinema(true),
       closeCinema: () => setCinema(false),
-      update: (patch) => setPreferences((current) => ({ ...current, ...patch })),
+      update: (patch) => {
+        if (patch.season === "off") setCinema(false);
+        setPreferences((current) => ({ ...current, ...patch }));
+      },
     }}>
       {children}
     </SeasonalContext.Provider>
   );
 }
 
-export const useSeason = () => useContext(SeasonalContext);
+export function useSeason() {
+  const season = useContext(SeasonalContext);
+  if (!season) throw new Error("SeasonalProvider is required");
+  return season;
+}

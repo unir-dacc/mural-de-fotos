@@ -64,6 +64,7 @@ export default function CinematicExperience() {
           motion={motion}
           automatic={preferences.preset === "Auto"}
           monitor={preferences.monitor}
+          paused={settings}
           preset={preferences.preset}
           photos={photos}
           gift={gift}
@@ -86,7 +87,7 @@ export default function CinematicExperience() {
             </button>
           </div>
         </header>
-        {settings && <section aria-label="Ajustes gráficos" className="christmas-panel absolute right-4 top-20 max-h-[72dvh] w-[min(34rem,calc(100%-2rem))] overflow-y-auto p-5">
+        {settings && <section aria-label="Ajustes gráficos" className="christmas-panel absolute right-4 top-20 max-h-[72dvh] w-[min(34rem,calc(100%_-_2rem))] overflow-y-auto p-5">
           <SettingsForm cinema onDone={() => setSettings(false)} />
         </section>}
         <div className="flex max-w-[min(34rem,100%)] flex-col items-start gap-3">

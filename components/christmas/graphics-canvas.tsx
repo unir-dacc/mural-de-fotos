@@ -11,6 +11,7 @@ type Props = {
   motion: boolean;
   automatic: boolean;
   monitor: boolean;
+  paused?: boolean;
   preset: string;
   photos: HangingPhoto[];
   gift: number;
@@ -24,18 +25,18 @@ export default function GraphicsCanvas(props: Props) {
   return <CanvasInstance key={key} {...props} />;
 }
 
-function CanvasInstance({ cinema, graphics, dark, motion, automatic, monitor, preset, photos, gift, onGift, onPhoto }: Props) {
+function CanvasInstance({ cinema, graphics, dark, motion, automatic, monitor, paused = false, preset, photos, gift, onGift, onPhoto }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof createGraphics> | null>(null);
-  const current = useRef({ photos, monitor, onGift, onPhoto, gift });
+  const current = useRef({ photos, monitor, paused, onGift, onPhoto, gift });
   const [unavailable, setUnavailable] = useState(false);
   const [sample, setSample] = useState<PerformanceSample | null>(null);
   const [attempt, setAttempt] = useState(0);
   const initial = useRef({ cinema, graphics, dark, motion, automatic });
 
   useEffect(() => {
-    current.current = { photos, monitor, onGift, onPhoto, gift };
-  }, [photos, monitor, onGift, onPhoto, gift]);
+    current.current = { photos, monitor, paused, onGift, onPhoto, gift };
+  }, [photos, monitor, paused, onGift, onPhoto, gift]);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -48,6 +49,7 @@ function CanvasInstance({ cinema, graphics, dark, motion, automatic, monitor, pr
           onUnavailable: () => setUnavailable(true),
         });
         engine.current = newEngine;
+        newEngine.setPaused(current.current.paused);
         newEngine.setPhotos(current.current.photos);
         newEngine.setMonitor(current.current.monitor ? setSample : undefined);
         if (current.current.gift >= 0) newEngine.setGift(current.current.gift);
@@ -64,6 +66,7 @@ function CanvasInstance({ cinema, graphics, dark, motion, automatic, monitor, pr
   }, [attempt]);
 
   useEffect(() => { engine.current?.setPhotos(photos); }, [photos]);
+  useEffect(() => { engine.current?.setPaused(paused); }, [paused]);
   useEffect(() => { engine.current?.setMonitor(monitor ? setSample : undefined); }, [monitor]);
   useEffect(() => { engine.current?.setGift(gift); }, [gift]);
 
