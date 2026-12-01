@@ -141,10 +141,12 @@ function createHangingFrame(photo: HangingPhoto, index: number, texture: Texture
   const height = width / aspect;
   const mounted = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map: texture, toneMapped: false }));
   mounted.position.set(0, -.4, .039);
-  const frame = new Mesh(new PlaneGeometry(width + .105, height + .105), new MeshStandardMaterial({ color: "#e9d8af", roughness: .84 }));
+  const frame = new Mesh(new PlaneGeometry(width + .105, height + .105), new MeshBasicMaterial({
+    color: "#bfa476", toneMapped: false,
+  }));
   frame.position.y = -.4;
   const cord = new Mesh(new PlaneGeometry(.016, 3.35 - y), new MeshStandardMaterial({ color: "#b69867" }));
-  cord.position.y = (3.35 - y) / 2 - .36;
+  cord.position.set(index % 2 ? .14 : -.10, (3.35 - y) / 2 - .36, -.12);
   group.add(frame, mounted, cord);
   return { group, frame, phase: index * 1.84, pendulum: { angle: 0, velocity: 0 } };
 }
@@ -178,7 +180,7 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
   renderer.info.autoReset = false;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = cinema ? 1.05 : 1.16;
+  renderer.toneMappingExposure = cinema ? .94 : 1.16;
   renderer.setClearColor(cinema ? "#081a14" : "#000000", cinema ? 1 : 0);
   renderer.shadowMap.enabled = graphics.shadows > 0;
   renderer.shadowMap.type = PCFSoftShadowMap;
@@ -196,7 +198,7 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
     scene.environment = environment.texture;
   }
 
-  const keyLight = new DirectionalLight("#ffe1b0", cinema ? 3.1 : 3.5);
+  const keyLight = new DirectionalLight("#ffe1b0", cinema ? 2.2 : 3.5);
   keyLight.position.set(2.8, 6.5, 5);
   keyLight.target.position.set(0, 1.7, 0);
   keyLight.castShadow = renderer.shadowMap.enabled;
@@ -209,7 +211,7 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
   rim.position.set(-2.6, 3.2, -2.7);
   const fill = new PointLight("#ffba66", cinema ? 6.2 : 2.4, 9, 2);
   fill.position.set(1.7, 1.0, 1.88);
-  scene.add(new AmbientLight("#fee3c5", .27), new HemisphereLight("#e7ebd4", "#493224", 2.1), keyLight, keyLight.target, rim, fill);
+  scene.add(new AmbientLight("#fee3c5", .27), new HemisphereLight("#e7ebd4", "#493224", cinema ? 1.5 : 2.1), keyLight, keyLight.target, rim, fill);
 
   const camera = cinema ? new PerspectiveCamera(36, 1, .1, 45) : new OrthographicCamera(-1, 1, 2.55, -2.55, .1, 50);
   const tree = createPine(graphics.detail);
