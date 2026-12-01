@@ -1,0 +1,151 @@
+:root[data-season="christmas"] {
+  --background: #faf7f0;
+  --border: #d9cbb4;
+  --ring: #856337;
+  --season-gold: #9a713c;
+  --season-line: #d4af73;
+}
+:root.dark[data-season="christmas"] {
+  --background: #081a14;
+  --card: #14271e;
+  --popover: #14271e;
+  --border: #5b503a;
+  --ring: #d4af73;
+  --season-gold: #e1bc7e;
+}
+[data-season="christmas"] .mural-header {
+  border-bottom-color: color-mix(in srgb, var(--season-line) 72%, transparent);
+  box-shadow: 0 3px 16px #47302416;
+}
+[data-season="christmas"] .photo-item > a > div {
+  box-shadow: 0 0 0 1px #d4af7357, 0 8px 19px #47302425;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-season="christmas"]:not([data-season-still]) .photo-item > a {
+    transition: transform 280ms cubic-bezier(.2,.75,.25,1);
+  }
+  [data-season="christmas"]:not([data-season-still]) .photo-item > a:hover {
+    transform: perspective(850px) rotateX(1.4deg) rotateY(-1deg) translateY(-2px);
+  }
+}
+[data-season="christmas"] .seasonal-skeleton {
+  background: color-mix(in srgb, var(--background) 86%, var(--season-gold));
+}
+.christmas-ambient {
+  position: fixed;
+  pointer-events: none;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+}
+.christmas-ambient canvas { mask-image: linear-gradient(#000 0 14px, transparent 34px); }
+@media (min-width: 1680px) {
+  .christmas-ambient canvas {
+    mask-image: linear-gradient(#000 0 14px, transparent 32px),
+      linear-gradient(90deg, #000 0, #000 calc((100% - 1560px) / 2 - 28px), transparent calc((100% - 1540px) / 2), transparent calc((100% + 1540px) / 2), #000 calc((100% + 1560px) / 2 + 28px));
+  }
+}
+.christmas-ambient canvas, .christmas-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.christmas-dialog {
+  position: fixed;
+  border: 0;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100dvh;
+  padding: 0;
+  inset: 0;
+  background: #081a14;
+  color: #faf7f0;
+  overflow: hidden;
+}
+.christmas-dialog::backdrop { background: #081a14; }
+.christmas-stage { position: absolute; inset: 0; }
+.christmas-stage-ui {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+  padding: clamp(1rem, 3vw, 3rem);
+  align-items: start;
+  justify-content: space-between;
+}
+.christmas-stage-ui :is(button, a, summary, .christmas-panel) { pointer-events: auto; }
+.christmas-panel {
+  background: #0c241b;
+  color: #faf7f0;
+  border: 1px solid #d4af7370;
+  border-radius: .75rem;
+}
+.christmas-display-title {
+  font-family: Georgia, serif;
+  text-wrap: balance;
+  font-size: clamp(1.8rem, 4.4vw, 4.8rem);
+  line-height: .98;
+  max-width: 8ch;
+  text-shadow: 0 2px 12px #081a14;
+}
+.christmas-meter {
+  pointer-events: none;
+  position: absolute;
+  bottom: .75rem;
+  right: .75rem;
+  padding: .65rem;
+  background: #081a14;
+  border: 1px solid #d4af7370;
+  color: #faf7f0;
+  border-radius: .5rem;
+  font: .75rem/1.5 ui-monospace, monospace;
+  white-space: pre-line;
+  max-width: min(28rem, calc(100% - 1.5rem));
+  overflow-wrap: anywhere;
+}
+.christmas-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  padding: .55rem .8rem;
+  min-height: 2.6rem;
+  border: 1px solid #d4af737d;
+  border-radius: .5rem;
+  background: #0c241b;
+  color: #faf7f0;
+  font-weight: 500;
+}
+.christmas-action:hover { background: #17392b; }
+.christmas-action:focus-visible, .christmas-panel :is(button, a, input, select, summary):focus-visible {
+  outline: 2px solid #efca85;
+  outline-offset: 3px;
+}
+[data-season="christmas"] .mural-header {
+  background: linear-gradient(180deg, transparent, var(--background) 30px);
+}
+@media (max-width: 640px) {
+  .christmas-meter {
+    top: 6.6rem;
+    bottom: auto;
+    max-width: calc(100% - 1.5rem);
+    font-size: .69rem;
+  }
+  .christmas-cinema-title .christmas-display-title {
+    max-width: none;
+    font-size: clamp(1.35rem, 6vw, 2.2rem);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-season="christmas"]:not([data-season-still]) .mural-photo-modal > div {
+    animation: christmas-modal-in 220ms ease-out;
+  }
+  @keyframes christmas-modal-in {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+[data-season="christmas"][data-season-still] .seasonal-skeleton { animation: none; }

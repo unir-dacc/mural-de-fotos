@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { SeasonalControls } from "@/components/christmas/settings";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -53,7 +54,7 @@ export default function Header() {
   }, []);
 
   return (
-    <header className="border-b sticky top-0 bg-background z-50">
+    <header className="mural-header border-b sticky top-0 bg-background z-50">
       <div className="container mx-auto px-4 py-3 flex justify-between items-center">
         <Link href="/" className="text-xl font-bold">
           Mural UNIR
@@ -76,6 +77,7 @@ export default function Header() {
         {/* Desktop navigation */}
         <div className="hidden md:flex items-center gap-2">
           <ThemeToggle />
+          <SeasonalControls />
 
           <Button variant="ghost" size="sm" asChild>
             <Link href="/about">Sobre</Link>
@@ -172,6 +174,8 @@ export default function Header() {
                 <span className="text-sm font-medium">Tema</span>
                 <ThemeToggle />
               </div>
+
+              <SeasonalControls mobile onOpenCinema={() => setMobileMenuOpen(false)} />
 
               <Button variant="ghost" asChild className="justify-start w-full">
                 <Link href="/about">

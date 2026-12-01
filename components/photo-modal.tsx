@@ -890,7 +890,7 @@ export function PhotoModal({ postId, onClose, isOpen }: PhotoModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-2 sm:p-4 md:p-8"
+      className="mural-photo-modal fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-2 sm:p-4 md:p-8"
       onClick={handleBackdropClick}
     >
       <div
