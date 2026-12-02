@@ -107,7 +107,7 @@ function SkeletonItem({
     <div className={`skeleton-item ${getHighlightClass()}`}>
       <div className="overflow-hidden rounded-lg shadow-md bg-background relative">
         <div
-          className="w-full bg-gray-200 dark:bg-gray-800 animate-pulse"
+          className="seasonal-skeleton w-full bg-gray-200 dark:bg-gray-800 animate-pulse"
           style={{ aspectRatio: aspectRatio.toString() }}
         />
         {/* Simular os contadores no canto inferior direito */}
