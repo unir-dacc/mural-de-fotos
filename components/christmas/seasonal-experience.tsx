@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { assetUrl, graphicsDirectory, parseManifest, type AssetManifest } from "@/lib/christmas/asset-manifest";
 import { useSeason } from "./seasonal-provider";
 
@@ -12,6 +13,7 @@ const GraphicsCanvas = dynamic(() => import("./graphics-canvas"), { ssr: false }
 function HybridDecoration() {
   const { graphics, motion, preferences } = useSeason();
   const { resolvedTheme } = useTheme();
+  const [header, setHeader] = useState<HTMLElement | null>(null);
   const [manifest, setManifest] = useState<AssetManifest | null>(null);
   const [screen, setScreen] = useState({ wide: false, compact: true });
   useEffect(() => {
@@ -25,7 +27,10 @@ function HybridDecoration() {
     const wide = matchMedia("(min-width: 1680px)");
     const compact = matchMedia("(max-width: 900px), (pointer: coarse)");
     const synchronize = () => setScreen({ wide: wide.matches, compact: compact.matches });
-    const frame = requestAnimationFrame(synchronize);
+    const frame = requestAnimationFrame(() => {
+      setHeader(document.querySelector(".mural-header"));
+      synchronize();
+    });
     wide.addEventListener("change", synchronize);
     compact.addEventListener("change", synchronize);
     return () => {
@@ -46,9 +51,12 @@ function HybridDecoration() {
   const key = JSON.stringify([effective, motion, resolvedTheme, screen.wide, graphics, manifest.assets]);
   return (
     <div className="christmas-ambient" aria-hidden="true">
-      {/* The artwork is a local pre-rendered image with transparency. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={`christmas-garland${motion && preset !== "Fallback" ? " christmas-garland-sway" : ""}`} src={garland} alt="" />
+      {header && createPortal(
+        // The artwork is a local pre-rendered image with transparency.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img aria-hidden="true" className={`christmas-garland${motion && preset !== "Fallback" ? " christmas-garland-sway" : ""}`} src={garland} alt="" />,
+        header,
+      )}
       {effective === "Fallback" || effective === "Lite" ? (
         <div data-christmas-mode={effective.toLowerCase()} className={effective === "Lite" && motion ? "christmas-flurries" : undefined}>
           {screen.wide && <TreePoster still={still} loop={effective === "Lite" && motion ? loop : undefined} />}

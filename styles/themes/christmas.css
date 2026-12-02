@@ -44,15 +44,20 @@
 }
 
 [data-season="christmas"] .mural-header {
-  background: linear-gradient(180deg, transparent, var(--background) 25px);
+  background: var(--background);
 }
+
+[data-season="christmas"] .mural-header > .container { position: relative; z-index: 1; }
 
 .christmas-garland {
   position: absolute;
-  top: -5px;
-  left: -1%;
-  width: 102%;
-  height: clamp(23px, 2.8vw, 42px);
+  top: -13px;
+  left: 0;
+  width: 100%;
+  height: clamp(38px, 3vw, 61px);
+  pointer-events: none;
+  opacity: .86;
+  mask-image: linear-gradient(#000 57%, transparent 94%);
   max-width: none;
   object-fit: fill;
   transform-origin: top center;

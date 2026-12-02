@@ -86,6 +86,8 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
         object.material.normalMap = tree.normal ?? null;
         object.material.aoMap = tree.occlusion ?? null;
         object.material.aoMapIntensity = graphics.occlusion;
+      } else if (object.material.vertexColors) {
+        object.material.emissive.setRGB(.008, .024, .012);
       }
     });
     stand.add(tree.model, treeDecor.root, bulbs.group, createGifts(graphics.textures, graphics.reflections),
@@ -94,6 +96,7 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
   }
   const snowCount = Math.round(graphics.particles * .55);
   const snow = createSnow(snowCount, !dark);
+  snow.uniforms.uAtmosphere.value = graphics.atmosphere;
   scene.add(snow.points);
 
   let disposed = false;

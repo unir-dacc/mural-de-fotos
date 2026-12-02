@@ -131,6 +131,8 @@ def pine(density):
     origin = Vector((0, 0, 0))
     anchors = []
     lights = []
+    # Lower LODs use wider needles to preserve the projected coverage of the crown.
+    needle_width = .0052 * (1 if density >= 24 else max(1, (14 / density)**.53))
     for n in range(15):
         h = n * .264
         start = Vector((.028*math.sin(h*2), .022*math.cos(h), h))
@@ -173,7 +175,7 @@ def pine(density):
                             base = a.lerp(b, factor)
                             facing = (axis + side*(needles.uniform(-1.4,1.4)) + Vector((0,0,needles.uniform(-.62,.98)))).normalized()
                             exposure = (.39+.54*u)*needles.uniform(.70,1.25)
-                            green.needle(base, facing, axis, needles.uniform(.068,.138)*(1-factor*.36), .0052, root, phase,
+                            green.needle(base, facing, axis, needles.uniform(.068,.138)*(1-factor*.36), needle_width, root, phase,
                                          (.034*exposure, .153*exposure, .067*exposure))
     return wood.object("Bark", .91, bark_uv=True), green.object("Fir shoots", .77), anchors, lights
 

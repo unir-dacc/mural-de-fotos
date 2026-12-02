@@ -7,39 +7,39 @@
       "bytes": 16835
     },
     "extreme.glb": {
-      "path": "extreme-9e2e9cbc6954335d.glb",
-      "sha256": "9e2e9cbc6954335d2be5d6db5bcd228ddf9689c63ba2e282edca8bdce2243f80",
-      "bytes": 3516040
+      "path": "extreme-d634648ed52a4290.glb",
+      "sha256": "d634648ed52a42902332c7de5c91105d1fd1bfa569c6ae300e2bb2a8af3a9909",
+      "bytes": 3421176
     },
     "high.glb": {
-      "path": "high-50b6708631fc1eda.glb",
-      "sha256": "50b6708631fc1eda637d2d054a462b662a66809d8dc994cb1ee397edb8626b49",
-      "bytes": 1639804
+      "path": "high-8e65b99f0aa96dd9.glb",
+      "sha256": "8e65b99f0aa96dd9fd8a49c9064e695084715602c021224ea70edcc84b7519ae",
+      "bytes": 1554912
     },
     "medium.glb": {
-      "path": "medium-1d11e979b4620584.glb",
-      "sha256": "1d11e979b46205846dbcfbd72b6af28453f34661cf053f6a0d0916637bae2b5e",
-      "bytes": 1264532
+      "path": "medium-05098d6e3e1ca0d5.glb",
+      "sha256": "05098d6e3e1ca0d592a5b9fc6200b415dffdd8782c87076977c6ac368c1427da",
+      "bytes": 1197960
     },
     "ultra.glb": {
-      "path": "ultra-a32df19ebd2ccef7.glb",
-      "sha256": "a32df19ebd2ccef7ee1a76c916cf5ccbc13a11710e1039aa8257241d36f299cd",
-      "bytes": 2387952
+      "path": "ultra-085222bff0a52b27.glb",
+      "sha256": "085222bff0a52b276cf0b80b54a3f236983b4f5093e1d01e840bbc400822a4bd",
+      "bytes": 2286128
     },
     "garland.webp": {
-      "path": "garland-54fb4ced7a784152.webp",
-      "sha256": "54fb4ced7a7841521639ef13efef8aec3ffd15c9522d6af724456c0ce795e79d",
-      "bytes": 87124
+      "path": "garland-51c89b16a9d53f92.webp",
+      "sha256": "51c89b16a9d53f9276cae0c3e5a525871f1a021dd41bd58084a3c2b38d6d1c64",
+      "bytes": 87126
     },
     "tree.webp": {
-      "path": "tree-6558bb857688b37d.webp",
-      "sha256": "6558bb857688b37dc6d430d6c5cea7531262112bc3f5ad597c89a5d8932b547c",
-      "bytes": 75924
+      "path": "tree-efe1a507ce21a151.webp",
+      "sha256": "efe1a507ce21a151ed49f8c90bdfa0aca08b6645d012833aa5ff321ca2629f93",
+      "bytes": 75910
     },
     "tree-loop.webp": {
-      "path": "tree-loop-090e7ac513ba7089.webp",
-      "sha256": "090e7ac513ba7089f2022d222acaa5aca8d6ebf5ef7120ee0c2ce0c919f79eb4",
-      "bytes": 225974
+      "path": "tree-loop-6249a8b93408fd83.webp",
+      "sha256": "6249a8b93408fd83461b234422dd867eb90077957dacb28a5699ec4dd64bb147",
+      "bytes": 225868
     },
     "ao.webp": {
       "path": "ao-d7629201a2a79bf2.webp",

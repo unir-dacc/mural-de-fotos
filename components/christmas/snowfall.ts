@@ -37,6 +37,7 @@ const vertexShader = /* glsl */ `
 
 const fragmentShader = /* glsl */ `
   uniform vec3 uColor;
+  uniform float uAtmosphere;
   varying float vOpacity;
   varying float vSeed;
   void main() {
@@ -44,7 +45,8 @@ const fragmentShader = /* glsl */ `
     float distanceToCenter = length(pt);
     float core = 1. - smoothstep(.09, .47, distanceToCenter);
     float halo = exp(-dot(pt, pt) * 13.) * .25 * vSeed;
-    gl_FragColor = vec4(uColor, (core + halo) * vOpacity);
+    vec3 tint = mix(uColor, vec3(1., .53, .18), smoothstep(.91, .99, vSeed));
+    gl_FragColor = vec4(tint, (core + halo) * vOpacity * (.55 + .45 * uAtmosphere));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -68,6 +70,7 @@ export function createSnow(count: number, muted: boolean) {
     uInteraction: { value: 1 },
     uWind: { value: new Vector3() },
     uPointer: { value: new Vector3(100, 100, 100) },
+    uAtmosphere: { value: 1 },
     uColor: { value: new Color(muted ? "#c5ac87" : "#fff4da") },
   };
   const material = new ShaderMaterial({
