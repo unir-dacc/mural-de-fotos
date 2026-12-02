@@ -6,7 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:christmas": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test tests/christmas/physics.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.6",
@@ -35,6 +36,7 @@
     "react-dom": "^19.0.0",
     "shadcn": "^3.5.0",
     "tailwind-merge": "^3.0.2",
+    "three": "0.179.1",
     "tw-animate-css": "^1.2.4"
   },
   "devDependencies": {
@@ -43,9 +45,11 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "0.179.0",
     "eslint": "^9",
     "eslint-config-next": "15.2.3",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "meshoptimizer": "0.22.0"
   }
 }

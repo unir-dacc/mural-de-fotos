@@ -1,6 +1,9 @@
 import type React from "react";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import "@/styles/themes/christmas.css";
+import { SeasonalExperience } from "@/components/christmas/seasonal-experience";
+import { SeasonalProvider } from "@/components/christmas/seasonal-provider";
 import { AuthProvider } from "@/context/auth-context";
 import { ThemeProvider } from "@/components/theme-provider";
 
@@ -16,7 +19,12 @@ export default function RootLayout({
       <body className={inter.className} suppressHydrationWarning>
         <AuthProvider>
           <ThemeProvider>
-            <AuthProvider>{children}</AuthProvider>
+            <AuthProvider>
+              <SeasonalProvider>
+                {children}
+                <SeasonalExperience />
+              </SeasonalProvider>
+            </AuthProvider>
           </ThemeProvider>
         </AuthProvider>
       </body>

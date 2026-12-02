@@ -7,6 +7,7 @@ import { useSearchParams, usePathname, useRouter } from "next/navigation";
 import PhotoGrid from "@/components/photo-grid";
 import { Input } from "@/components/ui/input";
 import Header from "@/components/header";
+import { ChristmasCrown } from "@/components/christmas/christmas-crown";
 import Filters, { type FilterOptions } from "@/components/filters";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useAuth } from "@/context/auth-context";
@@ -165,6 +166,7 @@ export default function Home() {
 
   return (
     <>
+      <ChristmasCrown />
       <Header />
       <main className="container mx-auto px-4 py-6">
         <PageIntro />

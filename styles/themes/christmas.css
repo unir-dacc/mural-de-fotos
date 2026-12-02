@@ -1,0 +1,205 @@
+:root[data-season="christmas"] {
+  --background: #faf7f0;
+  --border: #d9cbb4;
+  --ring: #856337;
+  --season-gold: #9a713c;
+  --season-line: #d4af73;
+}
+:root.dark[data-season="christmas"] {
+  --background: #081a14;
+  --card: #14271e;
+  --popover: #14271e;
+  --border: #5b503a;
+  --ring: #d4af73;
+  --season-gold: #e1bc7e;
+}
+[data-season="christmas"] .mural-header {
+  border-bottom-color: color-mix(in srgb, var(--season-line) 72%, transparent);
+  box-shadow: 0 3px 16px #47302416;
+}
+[data-season="christmas"] .photo-item > a > div {
+  box-shadow: 0 0 0 1px #d4af7357, 0 8px 19px #47302425;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-season="christmas"]:not([data-season-still]) .photo-item > a {
+    transition: transform 280ms cubic-bezier(.2,.75,.25,1);
+  }
+  [data-season="christmas"]:not([data-season-still]) .photo-item > a:hover {
+    transform: perspective(850px) rotateX(1.4deg) rotateY(-1deg) translateY(-2px);
+  }
+}
+[data-season="christmas"] .seasonal-skeleton {
+  background: color-mix(in srgb, var(--background) 86%, var(--season-gold));
+}
+.christmas-ambient {
+  position: fixed;
+  pointer-events: none;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+}
+[data-season="christmas"] body {
+  background-image: radial-gradient(ellipse at 100% 94%, #b78b4616, transparent 35%), radial-gradient(ellipse at 0% 48%, #647f6220, transparent 30%);
+  background-attachment: fixed;
+}
+
+[data-season="christmas"] .mural-header {
+  background: var(--background);
+}
+
+.christmas-crown {
+  position: relative;
+  block-size: clamp(38px, 4.5vw, 64px);
+  overflow: clip;
+  pointer-events: none;
+  background: linear-gradient(180deg, #101e17, #192a21 85%, #101d16);
+  box-shadow: inset 0 -1px #c7a16a47;
+}
+
+.christmas-crown-cord,
+.christmas-crown-branch {
+  position: absolute;
+  inset-block-start: 0;
+  block-size: 100%;
+}
+
+.christmas-crown-cord {
+  inset-inline: 0;
+  inline-size: 100%;
+}
+
+.christmas-crown-branch {
+  inline-size: auto;
+  max-inline-size: none;
+  filter: drop-shadow(0 3px 4px #0009);
+}
+
+.christmas-crown-branch-left {
+  inset-inline-start: -4px;
+  transform-origin: left 13%;
+}
+
+.christmas-crown-branch-right {
+  inset-inline-end: -4px;
+  scale: -1 1;
+  transform-origin: center 13%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-crown[data-animated] .christmas-crown-branch {
+    animation: christmas-branch-sway 6s ease-in-out infinite alternate;
+  }
+  .christmas-crown[data-animated] .christmas-crown-branch-right {
+    animation-delay: -2.3s;
+    animation-duration: 7s;
+  }
+}
+
+@keyframes christmas-branch-sway {
+  from { rotate: -.65deg; }
+  to { rotate: .65deg; }
+}
+
+[data-season="christmas"] .christmas-crown + .mural-header {
+  --background: #16261e;
+  --foreground: #f9f3e7;
+  --muted-foreground: #d6cfc0;
+  --primary: #e9d1a1;
+  --primary-foreground: #18241b;
+  --accent: #26382e;
+  --accent-foreground: #fff7e7;
+  --border: #748072;
+  --input: #748072;
+  --ring: #e9d1a1;
+  color: var(--foreground);
+  background: rgb(13 28 21 / .92);
+  border-bottom-color: #a38a604f;
+  box-shadow: 0 4px 18px #0d1c211c;
+  backdrop-filter: blur(18px) saturate(1.15);
+}
+
+:root.light[data-season="christmas"] .christmas-crown + .mural-header {
+  background: rgb(25 42 32 / .93);
+}
+
+.christmas-crown + .mural-header > .container {
+  padding-block: .5rem;
+}
+
+.christmas-tree-poster {
+  position: absolute;
+  right: 7px;
+  bottom: 3.5vh;
+  width: min(22rem, calc((100vw - 1536px) / 2 - 14px));
+  max-height: 78vh;
+  object-fit: contain;
+  object-position: bottom;
+}
+
+.christmas-ambient canvas {
+  display: none;
+}
+@media (min-width: 1680px) {
+  .christmas-ambient canvas {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    mask-image: linear-gradient(90deg, #000 0, #000 calc((100% - 1536px) / 2 - 18px), transparent calc((100% - 1536px) / 2), transparent calc((100% + 1536px) / 2), #000 calc((100% + 1536px) / 2 + 18px));
+  }
+}
+
+.christmas-flurries::before {
+  position: absolute;
+  content: "";
+  inset: 24px 0 0;
+  background: radial-gradient(circle at 11px 17px, #d4af73a6 1px, transparent 2px) 0 0 / 143px 131px;
+  mask-image: linear-gradient(90deg, #000, transparent 13% 87%, #000);
+  animation: christmas-flurry 12s linear infinite;
+}
+
+.christmas-meter {
+  position: fixed;
+  bottom: 0.75rem;
+  right: .75rem;
+  padding: .65rem;
+  background: #081a14;
+  border-radius: .5rem;
+  color: #faf7f0;
+  font: .75rem/1.5 ui-monospace, monospace;
+  white-space: pre-line;
+}
+
+@keyframes christmas-flurry {
+  to { background-position: 143px 131px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-season="christmas"]:not([data-season-still]) .mural-photo-modal > div {
+    animation: christmas-modal-in 220ms ease-out;
+  }
+  @keyframes christmas-modal-in {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+[data-season="christmas"][data-season-still] .seasonal-skeleton { animation: none; }
+
+.christmas-ambient .christmas-canvas-loading { opacity: 0; }
+.christmas-ambient .christmas-canvas-ready { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-ambient .christmas-canvas-ready { animation: christmas-canvas-in 240ms ease-out; }
+  .christmas-tree-loop { transition: opacity 240ms ease-out; }
+}
+@keyframes christmas-canvas-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.christmas-ambient:has(.christmas-canvas-ready) .christmas-tree-poster {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-ambient:has(.christmas-canvas-ready) .christmas-tree-poster { transition: visibility 240ms; }
+}

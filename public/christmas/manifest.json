@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "assets": {
+    "attachments.json": {
+      "path": "attachments-16338a4e9a7d6ad1.json",
+      "sha256": "16338a4e9a7d6ad19fe7d06362e5027e8cfbe98045985acedfdfb2b3c353a922",
+      "bytes": 31908
+    },
+    "extreme.glb": {
+      "path": "extreme-0de34869216d6cdb.glb",
+      "sha256": "0de34869216d6cdbc6a6ed19ddb2e40df63fc1ad4241eabb8926b9f40ea4b2b2",
+      "bytes": 4165084
+    },
+    "high.glb": {
+      "path": "high-75321b5ff1f4b0d1.glb",
+      "sha256": "75321b5ff1f4b0d10fd24c444ea048e6888e8070d58c49bb0e776030550f6501",
+      "bytes": 1958224
+    },
+    "medium.glb": {
+      "path": "medium-9d0f8eb6ca20de60.glb",
+      "sha256": "9d0f8eb6ca20de60087caa6ac587e09e19b68f544733ab1865f5cf00e212c89c",
+      "bytes": 1545816
+    },
+    "ultra.glb": {
+      "path": "ultra-e1ff8af8da973db2.glb",
+      "sha256": "e1ff8af8da973db20267338088be6b1af463578a5051f618ee3b01494f2a7467",
+      "bytes": 2860540
+    },
+    "sprig.webp": {
+      "path": "sprig-f4ce4f4cb7c1dd05.webp",
+      "sha256": "f4ce4f4cb7c1dd052a1475c4303236fed7209b34561e3928cf8cd173b0e0a1ea",
+      "bytes": 43114
+    },
+    "tree.webp": {
+      "path": "tree-420d352881e0494b.webp",
+      "sha256": "420d352881e0494bac2e28f628ba0f8fb8db8c92f21bb69f7d1558c5dd528d74",
+      "bytes": 85508
+    },
+    "tree-loop.webp": {
+      "path": "tree-loop-406892ef8b79e93b.webp",
+      "sha256": "406892ef8b79e93b60f143f9bf327889d1eef23e06db3cf32d0de78b1b67ea2a",
+      "bytes": 202100
+    },
+    "ao.webp": {
+      "path": "ao-d7629201a2a79bf2.webp",
+      "sha256": "d7629201a2a79bf239ce093983d934de904e4f5e0a441a1ed5aec68f614cafa7",
+      "bytes": 20404
+    },
+    "normal.webp": {
+      "path": "normal-b876f61c44d3557f.webp",
+      "sha256": "b876f61c44d3557f01555c7b211e25d79bdee018f6d895c4fc155d859bce32c2",
+      "bytes": 59584
+    },
+    "studio.hdr": {
+      "path": "studio-3049f30587ba8c9c.hdr",
+      "sha256": "3049f30587ba8c9cf8a8140c344cdd3782b77667e0d594102338c03678bb3778",
+      "bytes": 18863
+    },
+    "crown-left.webp": {
+      "path": "crown-left-bd37f265fa46ec27.webp",
+      "sha256": "bd37f265fa46ec2786a2905b1423aa52616ac2320e7598bbb934779e993dd716",
+      "bytes": 74108
+    },
+    "crown-right.webp": {
+      "path": "crown-right-7e125271e22c7713.webp",
+      "sha256": "7e125271e22c77136ff90e85c450e6621f14f4ad1cbfe4ae77c2a193c6baf397",
+      "bytes": 67506
+    }
+  }
+}

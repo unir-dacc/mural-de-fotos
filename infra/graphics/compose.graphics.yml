@@ -1,0 +1,38 @@
+services:
+  graphics:
+    profiles: [offline]
+    build:
+      context: ../..
+      dockerfile: infra/graphics/Dockerfile
+    user: "${GRAPHICS_UID:-1000}:${GRAPHICS_GID:-1000}"
+    cpus: ${GRAPHICS_CPUS:-4}
+    mem_limit: ${GRAPHICS_MEMORY:-10g}
+    memswap_limit: ${GRAPHICS_MEMORY:-10g}
+    pids_limit: ${GRAPHICS_PIDS:-128}
+    network_mode: none
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    environment:
+      HOME: /tmp
+    tmpfs:
+      - /tmp:size=${GRAPHICS_TMP_SIZE:-256m},mode=1777
+    volumes:
+      - ${GRAPHICS_CACHE:-../../.cache/christmas}:/cache
+      - ${GRAPHICS_OUTPUT:-../../.cache/christmas/release}:/release
+    command:
+      - --cache
+      - /cache
+      - --output
+      - /release/christmas
+      - --threads
+      - "${GRAPHICS_THREADS:-4}"
+      - --samples
+      - "${GRAPHICS_SAMPLES:-64}"
+      - --resolution
+      - "${GRAPHICS_RESOLUTION:-560}"
+      - --timeout
+      - "${GRAPHICS_TIMEOUT:-3600}"
+      - --temporary-mib
+      - "${GRAPHICS_STAGING_MIB:-512}"
