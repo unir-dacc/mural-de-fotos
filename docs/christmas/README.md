@@ -1,6 +1,6 @@
 # Ambientação natalina híbrida
 
-O [comparativo do topo](topo.md) mostra a decoração e o cabeçalho atuais em desktop e mobile. O [relatório da V3.1](v3.1.md) registra o refinamento da árvore, os presets e suas medições. As medições abaixo documentam a V3.
+A [V3.3 automatiza a temporada e a qualidade gráfica](v3.3.md). O [comparativo do topo](topo.md) documenta a separação da decoração e do cabeçalho. O [relatório da V3.1](v3.1.md) registra o refinamento da árvore. As medições abaixo documentam a V3.
 
 A decoração faz parte da página inicial do Mural UNIR. A guirlanda envolve o cabeçalho. O pinheiro e os presentes ocupam a margem direita a partir de 1680 px, sem diminuir a área da galeria. O canvas e as imagens transparentes ficam em uma camada decorativa que não recebe cliques. O compositor preserva as cores da galeria.
 
@@ -13,12 +13,12 @@ yarn install --frozen-lockfile
 NEXT_PUBLIC_API_BASE_URL=http://localhost:4000 yarn dev
 ```
 
-Abra `http://localhost:3000/mural`. Ajuste a URL da API ao seu ambiente. Em **Gráficos**, selecione **Natal ativado** ou deixe **Automático em dezembro**, no fuso de Porto Velho. A decoração carrega mesmo se a API do mural estiver indisponível.
+Abra `http://localhost:3000/mural`. Ajuste a URL da API ao seu ambiente. A decoração entra automaticamente durante dezembro no fuso de Porto Velho e carrega mesmo com a API indisponível.
 
 - **Fallback** usa imagens WebP estáticas renderizadas pelo Cycles.
 - **Lite** usa um loop WebP com transparência, ramos do topo com movimento discreto e flocos CSS.
 - **Medium**, **High**, **Ultra** e **Extreme** carregam um GLB cada. Os níveis aumentam a densidade de agulhas, número de ornamentos, sombras e partículas. Ultra e Extreme também carregam mapas de relevo e oclusão, e uma sonda HDR.
-- **Auto** usa Lite em janelas compactas, Fallback com movimento reduzido e Medium em telas largas. Em WebGL2 monitora o tempo de quadro, ajusta DPR e recua para Lite quando detecta renderização por software ou desempenho persistentemente baixo.
+- A seleção pública começa em **Lite**, usa **Fallback** com movimento reduzido e sobe gradualmente quando há margem observada. O navegador volta para a arte pré-renderizada se o WebGL2 falhar.
 - Em telas estreitas a guirlanda permanece disponível. O loop também é suspenso quando a preferência de movimento reduzido está ativa.
 
 ## Auditoria da implementação anterior
@@ -114,6 +114,8 @@ node tests/christmas/browser.mjs
 ```
 
 Use `regression` para os fluxos do mural e `accessibility` para mobile, fallback e API indisponível. Use `v2` apontando para uma instância local da revisão `7d42061` para repetir a comparação. O modo gráfico da suíte utiliza SwiftShader.
+
+Na V3.3, execute `presets` contra um servidor de desenvolvimento iniciado com `NEXT_PUBLIC_CHRISTMAS_DEBUG=true`.
 
 ## Benchmark offline
 
