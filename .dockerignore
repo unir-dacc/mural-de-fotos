@@ -36,3 +36,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Offline graphics staging and cache
+.cache/christmas/
+public/.graphics-christmas.lock
