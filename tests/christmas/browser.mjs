@@ -254,98 +254,45 @@ async function captureHeader() {
 }
 
 async function verifyAutomatic() {
-  for (const [name, interval] of [["stable", 16.67], ["slow", 34]]) {
-    console.log("Cenário de cadência", name);
-    const session = await context({ colorScheme: "dark" });
-    const page = await session.newPage();
-    observe(page);
-    const assets = [];
-    page.on("request", (request) => {
-      if (new URL(request.url()).pathname.startsWith("/mural/christmas/")) assets.push(request.url());
-    });
-    // A deterministic cadence exercises quality decisions without treating CI as a GPU benchmark.
-    await page.addInitScript(({ key, interval }) => {
-      localStorage.setItem(key, JSON.stringify({ season: "on", preset: "Extreme", monitor: true, animate: false }));
-      localStorage.setItem("theme", "dark");
-      const nativeGetContext = HTMLCanvasElement.prototype.getContext;
-      window.christmasWebglAttempts = 0;
-      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
-        if (kind === "webgl2") {
-          window.christmasWebglAttempts++;
-          return null;
-        }
-        if (kind === "2d" && this.classList.contains("christmas-crown-cord")) return null;
-        return nativeGetContext.call(this, kind, ...args);
-      };
-      window.controlChristmasCadence = () => {
-        const cancelNative = window.cancelAnimationFrame.bind(window);
-        const frames = new Map();
-        let timestamp = performance.now();
-        let handle = 0;
-        let scheduled = false;
-        function flush() {
-          for (let step = 0; step < 32 && frames.size; step++) {
-            timestamp += interval;
-            const callbacks = [...frames.values()];
-            frames.clear();
-            callbacks.forEach((callback) => callback(timestamp));
-          }
-          scheduled = frames.size > 0;
-          if (scheduled) setTimeout(flush, 4);
-        }
-        window.requestAnimationFrame = (callback) => {
-          frames.set(--handle, callback);
-          if (!scheduled) {
-            scheduled = true;
-            setTimeout(flush, 4);
-          }
-          return handle;
-        };
-        window.cancelAnimationFrame = (id) => {
-          if (id < 0) frames.delete(id);
-          else cancelNative(id);
-        };
-        document.dispatchEvent(new Event("visibilitychange"));
-      };
-    }, { key: preferenceKey, interval });
-    await page.clock.setFixedTime(july);
-    await page.goto(home);
-    await page.waitForFunction((key) => localStorage.getItem(key) === null, preferenceKey);
-    assert.deepEqual(assets, []);
-    assert.equal(await page.evaluate(() => window.christmasWebglAttempts), 0);
-    assert.equal(await page.locator(".christmas-crown, .christmas-ambient").count(), 0);
-    assert.equal(await page.evaluate(() => localStorage.getItem("theme")), "dark");
-    await page.clock.setFixedTime(december);
-    await page.reload();
-    await waitForCrown(page);
-    assert.equal(await page.locator("details.christmas-meter, [data-performance]").count(), 0);
-    assert.equal(await button(page, "Gráficos").count(), 0);
-    await page.locator(".photo-item").first().waitFor();
-    assert.equal(await page.locator(".christmas-ambient").getAttribute("data-christmas-preset"), "Lite");
-    await page.waitForFunction(() => document.querySelector(".christmas-tree-loop")?.complete);
-    console.log("Arte animada carregada", name);
-    await page.evaluate(() => window.controlChristmasCadence());
-    if (name === "stable") {
-      try {
-        await page.waitForFunction(() => window.christmasWebglAttempts > 0, null, { timeout: 30000 });
-      } catch (error) {
-        const state = await page.locator(".christmas-ambient").getAttribute("data-christmas-preset");
-        throw new Error(`Cadência estável não levou à tentativa WebGL2. Preset observado ${state}.`, { cause: error });
+  const session = await context({ colorScheme: "dark" });
+  const page = await session.newPage();
+  observe(page);
+  const assets = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/mural/christmas/")) assets.push(request.url());
+  });
+  await page.addInitScript((key) => {
+    localStorage.setItem(key, JSON.stringify({ season: "on", preset: "Extreme", monitor: true, animate: false }));
+    localStorage.setItem("theme", "dark");
+    const nativeGetContext = HTMLCanvasElement.prototype.getContext;
+    window.christmasWebglAttempts = [];
+    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+      if (kind === "webgl2") {
+        window.christmasWebglAttempts.push(this.closest("[data-christmas-preset]")?.dataset.christmasPreset);
+        return null;
       }
-      await page.locator('[data-christmas-mode="lite"]').waitFor({ state: "attached" });
-      await page.locator(".christmas-tree-loop").waitFor();
-      assert.equal(await page.evaluate(() => window.christmasWebglAttempts), 1);
-      console.log("Tentativa WebGL2 e retorno a Lite observados");
-    } else {
-      await page.locator('[data-christmas-mode="fallback"]').waitFor({ state: "attached", timeout: 45000 });
-      assert.equal(await page.evaluate(() => window.christmasWebglAttempts), 0);
-      assert.equal(await page.locator(".christmas-tree-loop").count(), 0);
-    }
-    assert.ok(assets.every((asset) => !asset.endsWith(".glb")));
-    await session.close();
-  }
+      return nativeGetContext.call(this, kind, ...args);
+    };
+  }, preferenceKey);
+  await page.clock.setFixedTime(july);
+  await page.goto(home);
+  await page.waitForFunction((key) => localStorage.getItem(key) === null, preferenceKey);
+  assert.deepEqual(assets, []);
+  assert.equal(await page.locator(".christmas-crown, .christmas-ambient").count(), 0);
+  assert.equal(await page.evaluate(() => localStorage.getItem("theme")), "dark");
+  await page.clock.setFixedTime(december);
+  await page.reload();
+  await waitForCrown(page);
+  await page.locator(".photo-item").first().waitFor();
+  await page.locator('[data-christmas-mode="lite"]').waitFor({ state: "attached" });
+  await page.locator(".christmas-tree-loop").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.christmasWebglAttempts), ["Medium"]);
+  assert.equal(await page.locator("details.christmas-meter, [data-performance]").count(), 0);
+  assert.equal(await button(page, "Gráficos").count(), 0);
+  assert.ok(assets.every((asset) => !asset.endsWith(".glb")));
+  await session.close();
   assert.deepEqual(consoleErrors, []);
-  console.log("Datas, migração, promoção, fallback e redução automática verificados");
+  console.log("Datas, migração, Medium inicial e fallback para Lite verificados");
 }
 
 async function runGallery() {

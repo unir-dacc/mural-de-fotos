@@ -18,7 +18,7 @@ Abra `http://localhost:3000/mural`. Ajuste a URL da API ao seu ambiente. A decor
 - **Fallback** usa imagens WebP estáticas renderizadas pelo Cycles.
 - **Lite** usa um loop WebP com transparência, ramos do topo com movimento discreto e flocos CSS.
 - **Medium**, **High**, **Ultra** e **Extreme** carregam um GLB cada. Os níveis aumentam a densidade de agulhas, número de ornamentos, sombras e partículas. Ultra e Extreme também carregam mapas de relevo e oclusão, e uma sonda HDR.
-- A seleção pública começa em **Lite**, usa **Fallback** com movimento reduzido e sobe gradualmente quando há margem observada. O navegador volta para a arte pré-renderizada se o WebGL2 falhar.
+- Em telas largas, a seleção pública começa em **Medium** e recua para **Lite** em caso de falha gráfica ou lentidão crítica sustentada. Telas menores usam Lite. Movimento reduzido usa **Fallback**.
 - Em telas estreitas a guirlanda permanece disponível. O loop também é suspenso quando a preferência de movimento reduzido está ativa.
 
 ## Auditoria da implementação anterior

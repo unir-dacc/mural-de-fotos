@@ -21,7 +21,7 @@ export const bundledSeasonalManifest = parseManifest(bundledManifest);
 export function SeasonalProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [manifest, setManifest] = useState(bundledSeasonalManifest);
-  const [quality, setQuality] = useState<Quality>("Lite");
+  const [quality, setQuality] = useState<Quality>("Medium");
   const [ready, setReady] = useState(false);
   const [reduced, setReduced] = useState(true);
   const [now, setNow] = useState<Date | null>(null);

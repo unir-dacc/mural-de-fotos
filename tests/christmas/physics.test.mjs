@@ -3,7 +3,7 @@ import test from "node:test";
 import { advancePendulum, bendBranch, damp, pointerFalloff, seededRandom, windField } from "../../lib/christmas/physics.ts";
 import { levels } from "../../lib/christmas/preferences.ts";
 import { isChristmas } from "../../lib/christmas/season.ts";
-import { createQualityController, frameMetrics, qualityCeiling } from "../../lib/christmas/adaptive-quality.ts";
+import { createCriticalPerformanceCheck, frameMetrics } from "../../lib/christmas/adaptive-quality.ts";
 
 test("automatic season uses Porto Velho midnight at both boundaries", () => {
   assert.equal(isChristmas(new Date("2026-12-01T03:59:59Z")), false);
@@ -12,45 +12,21 @@ test("automatic season uses Porto Velho midnight at both boundaries", () => {
   assert.equal(isChristmas(new Date("2027-01-01T04:00:00Z")), false);
 });
 
-test("quality budget uses render area and DPR, and retains all tiers", () => {
-  assert.equal(qualityCeiling(390, 844, 3), 1);
-  assert.equal(qualityCeiling(1920, 1080, 1), 5);
-  assert.equal(qualityCeiling(1920, 1080, 2), 4);
-  assert.equal(qualityCeiling(3840, 2160, 2), 3);
+test("quality changes only after three consecutive critical windows", () => {
+  const check = createCriticalPerformanceCheck();
+  const normal = frameMetrics(Array(125).fill(40));
+  const critical = frameMetrics(Array(85).fill(60));
+  const hitch = frameMetrics([...Array(110).fill(16.67), 6000]);
+  assert.equal(hitch.p95, 16.67);
+  assert.equal(check(critical), false);
+  assert.equal(check(critical), false);
+  assert.equal(check(hitch), false);
+  assert.equal(check(critical), false);
+  assert.equal(check(normal), false);
+  assert.equal(check(critical), false);
+  assert.equal(check(critical), false);
+  assert.equal(check(critical), true);
   assert.ok(levels.Extreme.shadows > levels.Ultra.shadows);
-});
-
-test("quality waits for stable windows and never repeats a failed promotion", () => {
-  const controller = createQualityController(5);
-  const fast = frameMetrics(Array(120).fill(16.67));
-  const slow = frameMetrics(Array(84).fill(24));
-  assert.equal(controller.observe(fast, 2000), undefined);
-  for (const time of [5000, 7000, 9000]) assert.equal(controller.observe(fast, time), undefined);
-  assert.equal(controller.observe(fast, 12000), "Medium");
-  assert.equal(controller.observe(slow, 14000), undefined);
-  assert.equal(controller.observe(slow, 16000), undefined);
-  assert.equal(controller.observe(fast, 18000), undefined);
-  assert.equal(controller.observe(slow, 20000), undefined);
-  assert.equal(controller.observe(slow, 22000), "Lite");
-  for (let time = 24000; time < 60000; time += 2000) assert.equal(controller.observe(fast, time), undefined);
-  assert.equal(controller.observe(slow, 60000), undefined);
-  assert.equal(controller.observe(slow, 62000), "Fallback");
-});
-
-test("all higher tiers can be reached after sustained frame and render headroom", () => {
-  const controller = createQualityController(5);
-  const fast = frameMetrics([...Array(119).fill(16), 46]);
-  assert.equal(fast.p95, 16);
-  for (const time of [5000, 7000, 9000, 12000]) assert.equal(controller.observe({ ...fast, renderTime: 10 }, time), undefined);
-  for (const time of [14000, 16000, 18000]) assert.equal(controller.observe(fast, time), undefined);
-  assert.equal(controller.observe(fast, 20000), "Medium");
-  for (const [index, preset] of ["High", "Ultra", "Extreme"].entries()) {
-    const start = 22000 + index * 12000;
-    for (const time of [start, start + 2000, start + 4000, start + 6000, start + 8000]) assert.equal(controller.observe(fast, time), undefined);
-    assert.equal(controller.observe(fast, start + 10000), preset);
-  }
-  assert.equal(controller.unavailable(70000), "Lite");
-  assert.equal(controller.observe(fast, 90000), undefined);
 });
 
 test("seeding is reproducible and wind varies continuously", () => {

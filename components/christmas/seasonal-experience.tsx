@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
 import { assetUrl } from "@/lib/christmas/asset-manifest";
-import { createQualityController, frameMetrics, qualityCeiling, tuning } from "@/lib/christmas/adaptive-quality";
+import { createCriticalPerformanceCheck } from "@/lib/christmas/adaptive-quality";
 import { levels, type Preset } from "@/lib/christmas/preferences";
 import type { PerformanceSample } from "./graphics-engine";
 import { useSeason } from "./seasonal-provider";
@@ -17,78 +17,29 @@ const DebugPanel = process.env.NODE_ENV === "development" && process.env.NEXT_PU
 function HybridDecoration() {
   const { motion, manifest, quality, setQuality } = useSeason();
   const { resolvedTheme } = useTheme();
-  const [ceiling, setCeiling] = useState(1);
+  const [wide, setWide] = useState<boolean | null>(null);
   const [debug, setDebug] = useState({ preset: "Auto" as Preset, wind: undefined as number | undefined,
     particles: undefined as number | undefined, animate: true, shaders: false });
   const [sample, setSample] = useState<PerformanceSample | null>(null);
-  const [settledLoop, setSettledLoop] = useState<string>();
-  const controller = useRef(createQualityController(1));
+  const critical = useRef(createCriticalPerformanceCheck());
   useEffect(() => {
-    const synchronize = () => setCeiling(qualityCeiling(innerWidth, innerHeight, devicePixelRatio));
+    const viewport = matchMedia("(min-width: 1680px)");
+    const synchronize = () => setWide(viewport.matches);
     const frame = requestAnimationFrame(synchronize);
-    window.addEventListener("resize", synchronize);
+    viewport.addEventListener("change", synchronize);
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("resize", synchronize);
+      viewport.removeEventListener("change", synchronize);
     };
   }, []);
 
   const automatic = !DebugPanel || debug.preset === "Auto";
   const moving = motion && (!DebugPanel || debug.animate);
-  useEffect(() => {
-    controller.current = createQualityController(ceiling);
-    setQuality(moving ? "Lite" : "Fallback");
-  }, [ceiling, moving, automatic, setQuality]);
-
-  let effective = automatic ? quality : debug.preset;
-  if (effective === "Auto") effective = quality;
+  let effective = debug.preset === "Auto" || !DebugPanel ? quality : debug.preset;
   if (!moving && automatic) effective = "Fallback";
-  const wide = ceiling > 1;
-  if (!wide && effective !== "Fallback") effective = moving ? "Lite" : "Fallback";
+  if (wide === false && effective !== "Fallback") effective = moving ? "Lite" : "Fallback";
   const animated = effective === "Lite" && moving;
   const loop = wide && animated ? assetUrl(manifest, "tree-loop.webp") : undefined;
-
-  useEffect(() => {
-    if (!automatic || !animated || (loop && loop !== settledLoop)) return;
-    let previous = 0;
-    let elapsed = 0;
-    let warmup = 0;
-    let frame = 0;
-    const intervals: number[] = [];
-    function tick(now: number) {
-      if (previous) {
-        const interval = now - previous;
-        warmup += interval;
-        if (warmup >= tuning.warmupMs) {
-          intervals.push(interval);
-          elapsed += interval;
-          if (elapsed >= tuning.sampleMs) {
-            const next = controller.current.observe(frameMetrics(intervals), now);
-            intervals.length = 0;
-            elapsed = 0;
-            if (next) {
-              setQuality(next);
-              return;
-            }
-          }
-        }
-      }
-      previous = now;
-      frame = requestAnimationFrame(tick);
-    }
-    function sync() {
-      cancelAnimationFrame(frame);
-      previous = elapsed = warmup = 0;
-      intervals.length = 0;
-      if (!document.hidden) frame = requestAnimationFrame(tick);
-    }
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      cancelAnimationFrame(frame);
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, [automatic, animated, loop, settledLoop, setQuality]);
 
   const graphics = { ...levels[effective] };
   if (DebugPanel) {
@@ -96,23 +47,23 @@ function HybridDecoration() {
     graphics.particles = debug.particles ?? graphics.particles;
   }
   const still = assetUrl(manifest, "tree.webp");
-  const webgl = effective !== "Lite" && effective !== "Fallback";
+  const webgl = wide && effective !== "Lite" && effective !== "Fallback";
   const key = JSON.stringify([effective, moving, resolvedTheme, graphics, manifest.assets, debug.shaders]);
+  useEffect(() => { critical.current = createCriticalPerformanceCheck(); }, [key, automatic, wide]);
+  if (wide === null) return null;
   return (
     <>
       <div className="christmas-ambient" aria-hidden="true" data-christmas-preset={effective}>
-        {wide && <TreePoster still={still} loop={loop} onLoopSettled={setSettledLoop} />}
+        {wide && <TreePoster still={still} loop={loop} />}
         {webgl ? (
           <GraphicsCanvas key={key} manifest={manifest} graphics={graphics}
             dark={resolvedTheme === "dark"} motion={moving} debugShaders={!!DebugPanel && debug.shaders}
             onSample={(next) => {
               if (DebugPanel) setSample(next);
-              if (!automatic) return;
-              const preset = controller.current.observe(next, performance.now());
-              if (preset) setQuality(preset);
+              if (automatic && critical.current(next)) setQuality("Lite");
             }}
             onFailure={() => {
-              setQuality(controller.current.unavailable(performance.now()));
+              setQuality("Lite");
               if (DebugPanel) setDebug((current) => ({ ...current, preset: "Auto" }));
             }} />
         ) : (
@@ -127,7 +78,7 @@ function HybridDecoration() {
   );
 }
 
-function TreePoster({ still, loop, onLoopSettled }: { still: string; loop?: string; onLoopSettled: (url: string) => void }) {
+function TreePoster({ still, loop }: { still: string; loop?: string }) {
   const [loadedLoop, setLoadedLoop] = useState<string>();
   return (
     <>
@@ -137,8 +88,7 @@ function TreePoster({ still, loop, onLoopSettled }: { still: string; loop?: stri
       {loop && (
         // eslint-disable-next-line @next/next/no-img-element
         <img className="christmas-tree-poster christmas-tree-loop" src={loop} alt=""
-          onLoad={() => { setLoadedLoop(loop); onLoopSettled(loop); }}
-          onError={() => onLoopSettled(loop)} style={{ opacity: loadedLoop === loop ? 1 : 0 }} />
+          onLoad={() => setLoadedLoop(loop)} style={{ opacity: loadedLoop === loop ? 1 : 0 }} />
       )}
     </>
   );
