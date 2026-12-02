@@ -13,7 +13,7 @@ const GraphicsCanvas = dynamic(() => import("./graphics-canvas"), { ssr: false }
 function HybridDecoration() {
   const { graphics, motion, preferences } = useSeason();
   const { resolvedTheme } = useTheme();
-  const [header, setHeader] = useState<HTMLElement | null>(null);
+  const [header, setHeader] = useState<Element | null>(null);
   const [manifest, setManifest] = useState<AssetManifest | null>(null);
   const [screen, setScreen] = useState({ wide: false, compact: true });
   useEffect(() => {
