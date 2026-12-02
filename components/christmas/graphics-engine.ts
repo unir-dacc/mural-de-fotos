@@ -1,3 +1,4 @@
+import { frameMetrics, tuning } from "@/lib/christmas/adaptive-quality";
 import {
   ACESFilmicToneMapping, AmbientLight, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshBasicMaterial,
   MeshDepthMaterial, MeshStandardMaterial, OrthographicCamera, PCFSoftShadowMap, Plane, PlaneGeometry, Scene,
@@ -23,11 +24,10 @@ type Options = {
   tree?: TreeAssets;
   dark: boolean;
   motion: boolean;
-  automatic: boolean;
+  debugShaders: boolean;
   graphics: Graphics;
   onUnavailable: (reason: GraphicsFailure) => void;
   onReady: () => void;
-  onSlow: () => void;
 };
 
 function contactShadow(glow: CanvasTexture, strength: number) {
@@ -39,11 +39,12 @@ function contactShadow(glow: CanvasTexture, strength: number) {
 }
 
 export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
-  const { graphics, tree, dark, motion, automatic } = options;
+  const { graphics, tree, dark, motion, debugShaders } = options;
   const { context } = options;
   const renderer = new WebGLRenderer({ canvas, context, alpha: true });
   let shaderFailed = false;
-  renderer.debug.onShaderError = () => {
+  renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
+    if (debugShaders) console.debug("Christmas GLSL", gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment));
     shaderFailed = true;
     options.onUnavailable("shader");
   };
@@ -114,12 +115,13 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
   let animation = 0;
   let previousTimestamp = 0;
   let time = 0;
-  let limitedDpr = 1;
   let width = 1;
   let height = 1;
   let dpr = 1;
   let lastSample = 0;
-  let nextAdaptiveCheck = performance.now() + 1500;
+  let sampleTime = 0;
+  let warmupUntil = 0;
+  let renderTotal = 0;
   let lastShadow = -1;
   let visible = true;
   let contextLost = false;
@@ -140,12 +142,14 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
   const rendererName = context.getExtension("WEBGL_debug_renderer_info");
   const rendererLabel = String(context.getParameter(rendererName ? rendererName.UNMASKED_RENDERER_WEBGL : context.RENDERER));
 
+  const bufferLimit = Math.min(renderer.capabilities.maxTextureSize, context.getParameter(context.MAX_RENDERBUFFER_SIZE));
+
   function resize() {
     width = Math.max(1, canvas.clientWidth);
     height = Math.max(1, canvas.clientHeight);
     const aspect = width / height;
     const baseDpr = Math.min(graphics.dpr, window.devicePixelRatio || 1) * graphics.resolution;
-    dpr = Math.min(baseDpr * limitedDpr, renderer.capabilities.maxTextureSize / Math.max(width, height));
+    dpr = Math.min(baseDpr, bufferLimit / Math.max(width, height));
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     camera.left = -2.55 * aspect;
@@ -229,37 +233,25 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
       options.onReady();
     }
     const renderTime = performance.now() - renderStart;
-    if (hasInterval && (automatic || listener)) {
+    if (!warmupUntil) warmupUntil = timestamp + tuning.warmupMs;
+    if (listener && hasInterval && timestamp >= warmupUntil) {
       frameTimes.push(rawMs);
-      if (frameTimes.length > 120) frameTimes.shift();
+      sampleTime += rawMs;
+      renderTotal += renderTime;
     }
-    if (automatic && motion && timestamp >= nextAdaptiveCheck && frameTimes.length >= 8) {
-      nextAdaptiveCheck = timestamp + 2200;
-      const mean = frameTimes.reduce((sum, sample) => sum + sample, 0) / frameTimes.length;
-      if (mean > 55 && limitedDpr <= .61) {
-        options.onSlow();
-        return;
-      }
-      const next = mean > 24 ? Math.max(.6, limitedDpr - .10) : mean < 17.2 ? Math.min(1, limitedDpr + .05) : limitedDpr;
-      if (next !== limitedDpr) {
-        limitedDpr = next;
-        resize();
-      }
-    }
-    if (listener && (timestamp - lastSample > 550 || !motion)) {
+    if (listener && (sampleTime >= tuning.sampleMs || !motion) && timestamp !== lastSample) {
       lastSample = timestamp;
-      const mean = frameTimes.length ? frameTimes.reduce((sum, sample) => sum + sample, 0) / frameTimes.length : 0;
-      const sorted = frameTimes.slice().sort((a, b) => a - b);
       renderer.getDrawingBufferSize(drawingBuffer);
       listener({
-        fps: motion && mean ? 1000 / mean : 0, frameTime: motion ? mean : 0,
-        p95: motion ? (sorted[Math.floor((sorted.length - 1) * .95)] ?? 0) : 0,
-        renderTime, calls: renderer.info.render.calls,
+        ...frameMetrics(frameTimes),
+        renderTime: frameTimes.length ? renderTotal / frameTimes.length : renderTime, calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         particles: snowCount,
         geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
         width: drawingBuffer.x, height: drawingBuffer.y, dpr, renderer: rendererLabel,
       });
+      frameTimes.length = 0;
+      sampleTime = renderTotal = 0;
     }
     if (motion) requestFrame();
   }
@@ -270,7 +262,8 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
 
   function pause() {
     if (animation) cancelAnimationFrame(animation);
-    animation = previousTimestamp = 0;
+    animation = previousTimestamp = sampleTime = renderTotal = warmupUntil = 0;
+    frameTimes.length = 0;
   }
 
   function visibility() {

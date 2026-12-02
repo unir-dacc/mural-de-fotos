@@ -102,10 +102,10 @@ function LightCord({ animate }: { animate: boolean }) {
 }
 
 export function ChristmasCrown() {
-  const { active, manifest, motion, preferences } = useSeason();
+  const { active, manifest, motion, quality } = useSeason();
   if (!active) return null;
 
-  const animate = motion && preferences.preset !== "Fallback";
+  const animate = motion && quality !== "Fallback";
   const corners = ["left", "right"] as const;
   const artwork = corners.every((side) => Object.hasOwn(manifest.assets, `crown-${side}.webp`))
     ? manifest : bundledSeasonalManifest;

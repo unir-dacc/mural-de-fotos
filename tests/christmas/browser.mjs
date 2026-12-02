@@ -20,7 +20,11 @@ const still = process.env.MURAL_STILL === "1";
 const compareV2 = process.env.MURAL_BROWSER_TASK === "v2";
 const onlyAccessibility = process.env.MURAL_BROWSER_TASK === "accessibility";
 const onlyHeader = process.env.MURAL_BROWSER_TASK === "header";
+const onlyAutomatic = process.env.MURAL_BROWSER_TASK === "automatic";
 const legacyHeader = process.env.MURAL_LEGACY_HEADER === "1";
+const legacy = compareV2 || process.env.MURAL_LEGACY_GARLAND === "1";
+const december = new Date("2026-12-15T16:00:00Z");
+const july = new Date("2026-07-15T16:00:00Z");
 const screenshotStyle = ".christmas-meter, nextjs-portal { visibility: hidden; }";
 const preferenceKey = "mural-christmas-v1";
 
@@ -119,8 +123,23 @@ const button = (page, name) => page.getByRole("button", { name, exact: true });
 const home = origin + "/mural";
 const decorated = () => ({ season: "on", preset: "Medium", animate: true, monitor: true, overrides: {} });
 async function season(page, value) {
-  await page.evaluate(([key, prefs]) => localStorage.setItem(key, JSON.stringify(prefs)), [preferenceKey, value]);
-  await page.reload();
+  if (legacy) {
+    await page.evaluate(([key, prefs]) => localStorage.setItem(key, JSON.stringify(prefs)), [preferenceKey, value]);
+    await page.reload();
+  } else {
+    await page.clock.setFixedTime(value.season === "off" ? july : december);
+    await page.emulateMedia({ reducedMotion: value.animate ? "no-preference" : "reduce" });
+    await page.reload();
+    if (value.preset !== "Auto" && (onlyPresets || onlyGraphics) && value.season !== "off") {
+      const debug = page.locator("details.christmas-meter");
+      await debug.locator("summary").click();
+      await debug.getByLabel("Vento").waitFor();
+      await debug.getByLabel("Partículas").waitFor();
+      await debug.getByLabel("Diagnóstico GLSL no console").waitFor();
+      await debug.getByLabel("Preset").selectOption(value.preset);
+      if (!value.animate) await debug.getByLabel("Animação", { exact: true }).uncheck();
+    }
+  }
   await page.locator(".photo-item").first().waitFor();
 }
 const artwork = (name) => path.join(output, name + ".png");
@@ -145,7 +164,7 @@ async function measureStandard(page) {
 }
 
 async function measureGraphics(page, scope) {
-  const tracker = metrics(page, scope);
+  const tracker = legacy ? metrics(page, scope) : page.locator("details.christmas-meter [data-performance]");
   await tracker.waitFor({ timeout: 90000 });
   if (still) return JSON.parse(await tracker.getAttribute("data-performance"));
   await page.waitForTimeout(3200);
@@ -176,6 +195,7 @@ async function captureHeader() {
       observe(page);
       await page.addInitScript(([key, prefs]) => localStorage.setItem(key, JSON.stringify(prefs)),
         [preferenceKey, { ...decorated(), preset: "Lite", monitor: false }]);
+      await page.clock.setFixedTime(december);
       assert.equal((await page.goto(home)).status(), 200);
       await page.locator(`html.${theme}[data-season-still]`).waitFor();
       await page.locator(".photo-item").first().waitFor();
@@ -197,17 +217,10 @@ async function captureHeader() {
         assert.ok(headerBounds.height <= 56);
         assert.notEqual(await header.evaluate((element) => getComputedStyle(element).backdropFilter), "none");
         await page.waitForFunction(() => document.querySelector(".christmas-crown-cord")?.width === innerWidth);
-        await button(page, "Gráficos").waitFor();
-        assert.equal(await button(page, "Gráficos").getAttribute("aria-description"), "Preset selecionado Lite");
+        assert.equal(await button(page, "Gráficos").count(), 0);
       }
       await page.screenshot({ path: artwork(`${name}-${theme}`), clip: { x: 0, y: 0, width: size.width, height: 460 }, style: screenshotStyle });
       if (!legacyHeader) {
-        const graphics = button(page, "Gráficos");
-        await graphics.press("Enter");
-        await page.getByLabel("Qualidade gráfica").selectOption("Medium");
-        await button(page, "Aplicar").click();
-        await page.getByRole("dialog").waitFor({ state: "hidden" });
-        assert.equal(await graphics.getAttribute("aria-description"), "Preset selecionado Medium");
         await page.evaluate(() => window.scrollTo(0, 240));
         await page.waitForFunction(() => scrollY > 100 && document.querySelector(".mural-header").getBoundingClientRect().top === 0);
         if (mobile) {
@@ -240,9 +253,108 @@ async function captureHeader() {
   console.log("Topo verificado em desktop e mobile, nos temas claro e escuro");
 }
 
+async function verifyAutomatic() {
+  for (const [name, interval] of [["stable", 16.67], ["slow", 34]]) {
+    console.log("Cenário de cadência", name);
+    const session = await context({ colorScheme: "dark" });
+    const page = await session.newPage();
+    observe(page);
+    const assets = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.startsWith("/mural/christmas/")) assets.push(request.url());
+    });
+    // A deterministic cadence exercises quality decisions without treating CI as a GPU benchmark.
+    await page.addInitScript(({ key, interval }) => {
+      localStorage.setItem(key, JSON.stringify({ season: "on", preset: "Extreme", monitor: true, animate: false }));
+      localStorage.setItem("theme", "dark");
+      const nativeGetContext = HTMLCanvasElement.prototype.getContext;
+      window.christmasWebglAttempts = 0;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        if (kind === "webgl2") {
+          window.christmasWebglAttempts++;
+          return null;
+        }
+        if (kind === "2d" && this.classList.contains("christmas-crown-cord")) return null;
+        return nativeGetContext.call(this, kind, ...args);
+      };
+      window.controlChristmasCadence = () => {
+        const cancelNative = window.cancelAnimationFrame.bind(window);
+        const frames = new Map();
+        let timestamp = performance.now();
+        let handle = 0;
+        let scheduled = false;
+        function flush() {
+          for (let step = 0; step < 32 && frames.size; step++) {
+            timestamp += interval;
+            const callbacks = [...frames.values()];
+            frames.clear();
+            callbacks.forEach((callback) => callback(timestamp));
+          }
+          scheduled = frames.size > 0;
+          if (scheduled) setTimeout(flush, 4);
+        }
+        window.requestAnimationFrame = (callback) => {
+          frames.set(--handle, callback);
+          if (!scheduled) {
+            scheduled = true;
+            setTimeout(flush, 4);
+          }
+          return handle;
+        };
+        window.cancelAnimationFrame = (id) => {
+          if (id < 0) frames.delete(id);
+          else cancelNative(id);
+        };
+        document.dispatchEvent(new Event("visibilitychange"));
+      };
+    }, { key: preferenceKey, interval });
+    await page.clock.setFixedTime(july);
+    await page.goto(home);
+    await page.waitForFunction((key) => localStorage.getItem(key) === null, preferenceKey);
+    assert.deepEqual(assets, []);
+    assert.equal(await page.evaluate(() => window.christmasWebglAttempts), 0);
+    assert.equal(await page.locator(".christmas-crown, .christmas-ambient").count(), 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem("theme")), "dark");
+    await page.clock.setFixedTime(december);
+    await page.reload();
+    await waitForCrown(page);
+    assert.equal(await page.locator("details.christmas-meter, [data-performance]").count(), 0);
+    assert.equal(await button(page, "Gráficos").count(), 0);
+    await page.locator(".photo-item").first().waitFor();
+    assert.equal(await page.locator(".christmas-ambient").getAttribute("data-christmas-preset"), "Lite");
+    await page.waitForFunction(() => document.querySelector(".christmas-tree-loop")?.complete);
+    console.log("Arte animada carregada", name);
+    await page.evaluate(() => window.controlChristmasCadence());
+    if (name === "stable") {
+      try {
+        await page.waitForFunction(() => window.christmasWebglAttempts > 0, null, { timeout: 30000 });
+      } catch (error) {
+        const state = await page.locator(".christmas-ambient").getAttribute("data-christmas-preset");
+        throw new Error(`Cadência estável não levou à tentativa WebGL2. Preset observado ${state}.`, { cause: error });
+      }
+      await page.locator('[data-christmas-mode="lite"]').waitFor({ state: "attached" });
+      await page.locator(".christmas-tree-loop").waitFor();
+      assert.equal(await page.evaluate(() => window.christmasWebglAttempts), 1);
+      console.log("Tentativa WebGL2 e retorno a Lite observados");
+    } else {
+      await page.locator('[data-christmas-mode="fallback"]').waitFor({ state: "attached", timeout: 45000 });
+      assert.equal(await page.evaluate(() => window.christmasWebglAttempts), 0);
+      assert.equal(await page.locator(".christmas-tree-loop").count(), 0);
+    }
+    assert.ok(assets.every((asset) => !asset.endsWith(".glb")));
+    await session.close();
+  }
+  assert.deepEqual(consoleErrors, []);
+  console.log("Datas, migração, promoção, fallback e redução automática verificados");
+}
+
 async function runGallery() {
   const desktop = await context({ colorScheme: "dark" });
   const page = await desktop.newPage();
+  const modelRequests = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.endsWith(".glb")) modelRequests.push(request.url());
+  });
   observe(page);
   page.setDefaultNavigationTimeout(120000);
   page.setDefaultTimeout(45000);
@@ -276,6 +388,7 @@ async function runGallery() {
 
     for (const preset of selectedPresets) {
       const started = performance.now();
+      const modelsBefore = modelRequests.length;
       await season(page, { ...decorated(), preset, animate: !still });
       const mode = page.locator("[data-christmas-mode]");
       await mode.waitFor({ state: "attached" });
@@ -293,7 +406,7 @@ async function runGallery() {
       const resource = await page.evaluate(() => performance.getEntriesByType("resource")
         .filter((entry) => entry.name.includes("/mural/christmas/"))
         .map((entry) => ({ name: new URL(entry.name).pathname, transferred: entry.transferSize, bytes: entry.encodedBodySize })));
-      assert.equal(resource.some(({ name }) => name.endsWith(".glb")), !fallback);
+      assert.equal(modelRequests.length > modelsBefore || resource.some(({ name }) => name.endsWith(".glb")), !fallback);
       benchmark.push({ preset, ready, ...sample, resource });
       await writeFile(path.join(output, "benchmark.json"), JSON.stringify({
         chrome: browser.version(), viewport, baseline, modes: benchmark,
@@ -398,9 +511,7 @@ async function runGallery() {
     assert.ok(requests.some(({ path }) => path === "/labeling"));
     await page.goto(home);
     await page.locator(".photo-item").first().waitFor();
-    await button(page, "Gráficos").click();
-    await page.getByLabel("Tema sazonal").selectOption("off");
-    await button(page, "Aplicar").click();
+    await season(page, { season: "off" });
     await page.locator(".christmas-ambient").waitFor({ state: "detached" });
     pagination = true;
     const nextPage = page.waitForResponse((response) =>
@@ -427,14 +538,17 @@ async function runGallery() {
     const mobilePage = await mobile.newPage();
     observe(mobilePage);
     await mobilePage.addInitScript(([key, prefs]) => localStorage.setItem(key, JSON.stringify(prefs)), [preferenceKey, { ...decorated(), monitor: false }]);
+    await mobilePage.clock.setFixedTime(december);
     await mobilePage.goto(home);
     await mobilePage.locator('html[data-season-still]').waitFor();
     await mobilePage.locator(".photo-item").first().waitFor();
     const overflow = await mobilePage.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.equal(overflow, 0);
     await mobilePage.screenshot({ path: artwork("mural-mobile"), style: screenshotStyle });
-    await button(mobilePage, "Gráficos").click();
-    await mobilePage.getByLabel("Qualidade gráfica").waitFor();
+    await button(mobilePage, "Abrir menu").click();
+    assert.equal(await button(mobilePage, "Gráficos").count(), 0);
+    await button(mobilePage, "Mudar para tema escuro").click();
+    await mobilePage.locator("html.dark").waitFor();
     assert.equal(await mobilePage.locator(".christmas-ambient canvas").count(), 0);
     await mobile.close();
     console.log("Modo móvel e movimento reduzido verificados");
@@ -450,9 +564,10 @@ async function runGallery() {
         return getContext.call(this, kind, ...parameters);
       };
     }, [preferenceKey, decorated()]);
+    await fallbackPage.clock.setFixedTime(december);
     await fallbackPage.goto(home);
     await fallbackPage.locator(".photo-item").first().waitFor();
-    await fallbackPage.locator('[data-graphics-failure="webgl2"]').waitFor({ state: "attached" });
+    await fallbackPage.locator('[data-christmas-mode="fallback"]').waitFor({ state: "attached" });
     await fallbackPage.locator(".christmas-tree-poster").waitFor();
     assert.equal(await fallbackPage.locator(".christmas-ambient canvas").count(), 0);
     await waitForCrown(fallbackPage);
@@ -460,9 +575,7 @@ async function runGallery() {
       await fallbackPage.route("**/christmas/manifest.json", (route) => route.fulfill({ status: 503 }));
       await fallbackPage.reload();
       await waitForCrown(fallbackPage);
-      await button(fallbackPage, "Gráficos").click();
-      await fallbackPage.getByLabel("Qualidade gráfica").waitFor();
-      await fallbackPage.keyboard.press("Escape");
+      await fallbackPage.getByRole("link", { name: "Sobre" }).waitFor();
       console.log("Release embarcada e controles do cabeçalho verificados após erro no manifesto");
     }
     await fallbackPage.screenshot({ path: artwork("sem-webgl2"), style: screenshotStyle });
@@ -492,6 +605,7 @@ async function runGallery() {
 
 try {
   if (onlyHeader) await captureHeader();
+  else if (onlyAutomatic) await verifyAutomatic();
   else await runGallery();
 } finally {
   await browser.close();

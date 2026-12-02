@@ -126,17 +126,6 @@
   padding-block: .5rem;
 }
 
-.mural-graphics-button .mural-graphics-preset {
-  background: color-mix(in srgb, var(--foreground) 9%, transparent);
-  color: var(--foreground);
-  font-variant-numeric: tabular-nums;
-}
-
-.christmas-crown + .mural-header .mural-graphics-preset {
-  background: #e9d1a126;
-  color: #f3dba8;
-}
-
 .christmas-tree-poster {
   position: absolute;
   right: 7px;
@@ -171,7 +160,7 @@
 }
 
 .christmas-meter {
-  position: absolute;
+  position: fixed;
   bottom: 0.75rem;
   right: .75rem;
   padding: .65rem;
@@ -196,3 +185,21 @@
   }
 }
 [data-season="christmas"][data-season-still] .seasonal-skeleton { animation: none; }
+
+.christmas-ambient .christmas-canvas-loading { opacity: 0; }
+.christmas-ambient .christmas-canvas-ready { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-ambient .christmas-canvas-ready { animation: christmas-canvas-in 240ms ease-out; }
+  .christmas-tree-loop { transition: opacity 240ms ease-out; }
+}
+@keyframes christmas-canvas-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.christmas-ambient:has(.christmas-canvas-ready) .christmas-tree-poster {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-ambient:has(.christmas-canvas-ready) .christmas-tree-poster { transition: visibility 240ms; }
+}

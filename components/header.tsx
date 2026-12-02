@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { SeasonalControls } from "@/components/christmas/settings";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -61,7 +60,6 @@ export default function Header() {
         </Link>
 
         <div className="flex items-center gap-1 md:hidden">
-          <SeasonalControls />
           <Button
             type="button"
             variant="ghost"
@@ -78,7 +76,6 @@ export default function Header() {
         {/* Desktop navigation */}
         <nav aria-label="Navegação do mural" className="hidden md:flex items-center gap-2">
           <ThemeToggle />
-          <SeasonalControls />
 
           <Button variant="ghost" size="sm" asChild>
             <Link href="/about">Sobre</Link>
