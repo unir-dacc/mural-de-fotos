@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "assets": {
+    "attachments.json": {
+      "path": "attachments-c7a5195b5f411ef9.json",
+      "sha256": "c7a5195b5f411ef9eeb9fe14386ef8e590cd5acd13b2527cea39f96bf8bddfb5",
+      "bytes": 16835
+    },
+    "extreme.glb": {
+      "path": "extreme-9e2e9cbc6954335d.glb",
+      "sha256": "9e2e9cbc6954335d2be5d6db5bcd228ddf9689c63ba2e282edca8bdce2243f80",
+      "bytes": 3516040
+    },
+    "high.glb": {
+      "path": "high-50b6708631fc1eda.glb",
+      "sha256": "50b6708631fc1eda637d2d054a462b662a66809d8dc994cb1ee397edb8626b49",
+      "bytes": 1639804
+    },
+    "medium.glb": {
+      "path": "medium-1d11e979b4620584.glb",
+      "sha256": "1d11e979b46205846dbcfbd72b6af28453f34661cf053f6a0d0916637bae2b5e",
+      "bytes": 1264532
+    },
+    "ultra.glb": {
+      "path": "ultra-a32df19ebd2ccef7.glb",
+      "sha256": "a32df19ebd2ccef7ee1a76c916cf5ccbc13a11710e1039aa8257241d36f299cd",
+      "bytes": 2387952
+    },
+    "garland.webp": {
+      "path": "garland-54fb4ced7a784152.webp",
+      "sha256": "54fb4ced7a7841521639ef13efef8aec3ffd15c9522d6af724456c0ce795e79d",
+      "bytes": 87124
+    },
+    "tree.webp": {
+      "path": "tree-6558bb857688b37d.webp",
+      "sha256": "6558bb857688b37dc6d430d6c5cea7531262112bc3f5ad597c89a5d8932b547c",
+      "bytes": 75924
+    },
+    "tree-loop.webp": {
+      "path": "tree-loop-090e7ac513ba7089.webp",
+      "sha256": "090e7ac513ba7089f2022d222acaa5aca8d6ebf5ef7120ee0c2ce0c919f79eb4",
+      "bytes": 225974
+    },
+    "ao.webp": {
+      "path": "ao-d7629201a2a79bf2.webp",
+      "sha256": "d7629201a2a79bf239ce093983d934de904e4f5e0a441a1ed5aec68f614cafa7",
+      "bytes": 20404
+    },
+    "normal.webp": {
+      "path": "normal-b876f61c44d3557f.webp",
+      "sha256": "b876f61c44d3557f01555c7b211e25d79bdee018f6d895c4fc155d859bce32c2",
+      "bytes": 59584
+    },
+    "studio.hdr": {
+      "path": "studio-3049f30587ba8c9c.hdr",
+      "sha256": "3049f30587ba8c9cf8a8140c344cdd3782b77667e0d594102338c03678bb3778",
+      "bytes": 18863
+    }
+  }
+}

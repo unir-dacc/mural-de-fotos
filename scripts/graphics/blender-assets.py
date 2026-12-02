@@ -1,0 +1,407 @@
+"""Deterministic pine geometry, render layers and GLB exports. Run inside Blender."""
+import argparse
+import json
+import math
+import random
+import sys
+import time
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+args = argparse.ArgumentParser()
+args.add_argument("output", type=Path)
+args.add_argument("--samples", type=int, required=True)
+args.add_argument("--resolution", type=int, required=True)
+args.add_argument("--frames", type=int, required=True)
+args.add_argument("--seed", type=int, required=True)
+args.add_argument("--part", choices=("all","models","still","loop","bake"), default="all")
+args.add_argument("--texture-size", type=int, default=256)
+args.add_argument("--no-denoise", action="store_true")
+options = args.parse_args(sys.argv[sys.argv.index("--") + 1:])
+out = options.output
+out.mkdir(parents=True, exist_ok=True)
+stats = {}
+
+
+def material(name, color, roughness=.56, metallic=0, coat=0):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*color, 1)
+    mat.use_nodes = True
+    shader = mat.node_tree.nodes.get("Principled BSDF")
+    for key, value in {
+        "Base Color": (*color, 1), "Roughness": roughness,
+        "Metallic": metallic, "Coat Weight": coat,
+    }.items():
+        socket = shader.inputs.get(key) or shader.inputs.get({"Coat Weight":"Clearcoat"}.get(key,""))
+        if socket is not None:
+            socket.default_value = value
+    return mat
+
+
+def fresh_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = options.samples
+    scene.cycles.seed = options.seed
+    scene.cycles.max_bounces = 5
+    scene.cycles.use_denoising = not options.no_denoise
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    if hasattr(scene.cycles, "use_gpu_denoising"):
+        scene.cycles.use_gpu_denoising = False
+    scene.render.film_transparent = True
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.world = bpy.data.worlds.new("Winter studio")
+    scene.world.use_nodes = True
+    scene.world.node_tree.nodes["Background"].inputs[0].default_value = (.44, .55, .70, 1)
+    scene.world.node_tree.nodes["Background"].inputs[1].default_value = .31
+    if "AgX" in {item.name for item in scene.view_settings.bl_rna.properties["view_transform"].enum_items}:
+        scene.view_settings.view_transform = "AgX"
+    return scene
+
+
+def export_coordinates(v):
+    return (v[0], v[2], -v[1])
+
+
+class Geometry:
+    def __init__(self):
+        self.vertices = []
+        self.faces = []
+        self.roots = []
+        self.phases = []
+        self.colors = []
+
+    def shape(self, vertices, faces, root, phase, color):
+        offset = len(self.vertices)
+        self.vertices.extend(vertices)
+        self.faces.extend(tuple(i + offset for i in f) for f in faces)
+        self.roots.extend([export_coordinates(root)] * len(vertices))
+        self.phases.extend([phase] * len(vertices))
+        self.colors.extend([(*color, 1)] * len(vertices))
+
+    def tube(self, start, end, radius, tip, sides, root, phase, color):
+        direction = (end - start).normalized()
+        cross = direction.cross(Vector((0, 1, 0))).normalized()
+        if cross.length < .01:
+            cross = Vector((1, 0, 0))
+        around = direction.cross(cross)
+        ring = [cross * math.cos(i * math.tau / sides) + around * math.sin(i * math.tau / sides) for i in range(sides)]
+        self.shape([start + n * radius for n in ring] + [end + n * tip for n in ring],
+                   [(i, (i+1) % sides, (i+1) % sides+sides, i+sides) for i in range(sides)], root, phase, color)
+
+    def needle(self, point, direction, axis, length, width, root, phase, color):
+        end = point + direction * length
+        flank = direction.cross(axis).normalized() * width
+        center = point.lerp(end, .45)
+        self.shape([point, center + flank, end, center - flank], [(0, 1, 2), (0, 2, 3)], root, phase, color)
+
+    def object(self, name, roughness, bark_uv=False):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(self.vertices, [], self.faces)
+        mesh.update()
+        if bark_uv:
+            uv = mesh.uv_layers.new(name="Bark grain")
+            for loop in mesh.loops:
+                x,y,z = self.vertices[loop.vertex_index]
+                uv.data[loop.index].uv = (math.atan2(y,x)/math.tau+.5, z)
+        color = mesh.color_attributes.new(name="Canopy", type="FLOAT_COLOR", domain="POINT")
+        color.data.foreach_set("color", [v for rgba in self.colors for v in rgba])
+        mesh.attributes.new("_BRANCHROOT", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", [v for xyz in self.roots for v in xyz])
+        mesh.attributes.new("_BRANCHPHASE", "FLOAT", "POINT").data.foreach_set("value", self.phases)
+        obj = bpy.data.objects.new(name, mesh)
+        bpy.context.collection.objects.link(obj)
+        mat = material(name, (.8, .8, .8), roughness)
+        nodes = mat.node_tree.nodes
+        attribute = nodes.new("ShaderNodeVertexColor")
+        attribute.layer_name = "Canopy"
+        mat.node_tree.links.new(attribute.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"])
+        mesh.materials.append(mat)
+        return obj
+
+
+def pine(density):
+    wood, green = Geometry(), Geometry()
+    rng = random.Random(options.seed)
+    bark = (.12, .051, .025)
+    origin = Vector((0, 0, 0))
+    anchors = []
+    lights = []
+    for n in range(15):
+        h = n * .264
+        start = Vector((.028*math.sin(h*2), .022*math.cos(h), h))
+        end = Vector((.028*math.sin((h+.264)*2), .022*math.cos(h+.264), h+.264))
+        wood.tube(start, end, .105*(1-n/16), .105*(1-(n+1)/16), 9, origin, 0, bark)
+    for tier in range(15):
+        t = tier / 15
+        y = .36 + 3.42*t
+        count = 7 - tier // 5
+        for index in range(count):
+            angle = index*math.tau/count + tier*2.399963 + rng.uniform(-.29, .29)
+            forward = Vector((math.cos(angle), math.sin(angle), 0))
+            side = Vector((-forward.y, forward.x, 0))
+            root = Vector((.025*math.sin(y*2), 0, y + rng.uniform(-.13, .13)))
+            reach = (1.51*(1-t)**.88+.035)*rng.uniform(.78, 1.13)
+            phase = rng.uniform(0, math.tau)
+            middle = root + forward * reach * .51 + Vector((0, 0, -.09*reach))
+            tip = root + forward * reach + Vector((0, 0, .16*reach))
+            wood.tube(root, middle, .038*(1-t)+.006, .012, 6, root, phase, bark)
+            wood.tube(middle, tip, .012, .002, 5, root, phase, bark)
+            if (tier + index) % 2 == 0:
+                p = middle.lerp(tip, .66)
+                anchors.append([*export_coordinates(p), *export_coordinates(root), phase])
+            lights.append([*export_coordinates(tip), *export_coordinates(root), phase])
+            for spray in range(7):
+                u = .17 + .115*spray
+                start = root.lerp(middle, u*2) if u < .5 else middle.lerp(tip, (u-.5)*2)
+                spread = (.58 - u*.49)*reach + .055
+                for sign in (-1, 1):
+                    end = start + forward * (.24*reach + spread*.15) + side*(sign*spread) + Vector((0, 0, spread*.43))
+                    wood.tube(start, end, .005, .001, 3, root, phase, bark)
+                    for twig in range(3):
+                        a = start.lerp(end, .26+twig*.26)
+                        b = a.lerp(end, .64) + side*(-sign*.21*spread) + Vector((0,0,.05))
+                        # Separate seed per twig so LODs retain the same main silhouette and attachments.
+                        needles = random.Random(options.seed + tier*92131 + index*1447 + spray*73 + twig*13 + sign)
+                        axis = (b-a).normalized()
+                        for k in range(density):
+                            factor = (k+needles.random())/density
+                            base = a.lerp(b, factor)
+                            facing = (axis + side*(needles.uniform(-1.4,1.4)) + Vector((0,0,needles.uniform(-.62,.98)))).normalized()
+                            exposure = (.39+.54*u)*needles.uniform(.70,1.25)
+                            green.needle(base, facing, axis, needles.uniform(.068,.138)*(1-factor*.36), .0052, root, phase,
+                                         (.034*exposure, .153*exposure, .067*exposure))
+    return wood.object("Bark", .91, bark_uv=True), green.object("Fir shoots", .77), anchors, lights
+
+
+def camera_and_lights(scene, target, location, scale, width, height):
+    target = Vector(target)
+    camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+    bpy.context.collection.objects.link(camera)
+    camera.location = location
+    camera.rotation_euler = (target-camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.type = "ORTHO"
+    camera.data.ortho_scale = scale
+    scene.camera = camera
+    scene.render.resolution_x = width
+    scene.render.resolution_y = height
+    scene.render.resolution_percentage = 100
+    for point, power, color, size in [
+        ((-3,-4,6), 650, (1,.79,.58), 4.5),
+        ((2,1,4), 850, (.69,.83,1), 3),
+        ((4,-3,2), 160, (1,.62,.36), 3.2),
+    ]:
+        light = bpy.data.objects.new("Softbox", bpy.data.lights.new("Softbox","AREA"))
+        bpy.context.collection.objects.link(light)
+        light.location = point
+        light.rotation_euler = (target-light.location).to_track_quat("-Z","Y").to_euler()
+        light.data.energy, light.data.color, light.data.size = power, color, size
+
+
+def sphere(label, position, scale, mat):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, location=position)
+    obj = bpy.context.object
+    obj.name = label
+    obj.scale = scale
+    obj.data.materials.append(mat)
+    for polygon in obj.data.polygons:
+        polygon.use_smooth = True
+    return obj
+
+
+def box(position, scale, mat):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=position)
+    obj = bpy.context.object
+    obj.scale = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    obj.data.materials.append(mat)
+    bevel = obj.modifiers.new("Folded corners", "BEVEL")
+    bevel.width, bevel.segments = .024, 3
+    obj.modifiers.new("Face normals", "WEIGHTED_NORMAL")
+    return obj
+
+
+def dress_tree(anchors, lights):
+    gold = material("Champagne brass", (.72,.44,.17), .24, .81)
+    cranberry = material("Cranberry enamel", (.32,.019,.033), .23, .42, .8)
+    porcelain = material("Warm porcelain", (.68,.50,.32), .33, .05, .38)
+    lamp = material("Filament", (1,.59,.24))
+    principled = lamp.node_tree.nodes.get("Principled BSDF")
+    (principled.inputs.get("Emission Color") or principled.inputs["Emission"]).default_value = (1,.54,.16,1)
+    principled.inputs["Emission Strength"].default_value = 2.8
+    movable = []
+    for index, (x,y,z,*_) in enumerate(anchors):
+        if index % 2:
+            continue
+        size = .058 + (index % 5)*.009
+        movable.append(sphere("Bauble", (x,-z,y-.14), (size,)*3, [gold,cranberry,porcelain][index % 3]))
+    for x,y,z,*_ in lights[::2]:
+        movable.append(sphere("Filament", (x,-z,y), (.018,)*3, lamp))
+    star = Geometry()
+    vertices = [Vector((0,-.03,4.07))]
+    for i in range(10):
+        a = math.pi/2 + i*math.pi/5
+        r = .22 if i % 2 == 0 else .092
+        vertices.append(Vector((r*math.cos(a), .003, 4.07+r*math.sin(a))))
+    star.shape(vertices, [(0,i+1,(i+1)%10+1) for i in range(10)], Vector(), 0, (.8,.52,.20))
+    movable.append(star.object("Facet star", .26))
+    for x,y,w,h,mat in [(-.80,-.54,.62,.37,cranberry),(.64,-.46,.53,.45,porcelain),(.93,-.16,.67,.27,cranberry)]:
+        box((x,y,h/2),(w,.47,h),mat)
+        box((x,y,h+.014),(w+.021,.49,.044),mat)
+        box((x,y,h+.041),(w+.024,.063,.014),gold)
+        box((x,y,h+.042),(.063,.493,.015),gold)
+    return movable
+
+
+def render(scene, name):
+    scene.render.filepath = str(out / name)
+    start = time.monotonic()
+    bpy.ops.render.render(write_still=True)
+    stats[name] = round(time.monotonic()-start,3)
+
+
+if options.part in ("all","models"):
+    for level, density in (("medium", 2), ("high", 3), ("ultra", 5), ("extreme", 8)):
+        fresh_scene()
+        start = time.monotonic()
+        trunk, foliage, anchors, lights = pine(density)
+        stats[level + "_geometry"] = round(time.monotonic()-start,3)
+        bpy.ops.export_scene.gltf(filepath=str(out / (level + ".glb")), export_format="GLB", export_attributes=True, export_yup=True)
+        if level == "medium":
+            (out / "attachments.json").write_text(json.dumps({"ornaments":anchors,"lights":lights},separators=(",",":")))
+
+if options.part in ("all","still","loop"):
+    scene = fresh_scene()
+    start = time.monotonic()
+    trunk, foliage, anchors, lights = pine(24)
+    movable = [trunk, foliage, *dress_tree(anchors,lights)]
+    stats["master_geometry"] = round(time.monotonic()-start,3)
+    pixels = options.resolution
+    camera_and_lights(scene, (0,0,2.06), (3.5,-14,4.16), 4.63, round(pixels*.75), pixels)
+    if options.part in ("all","still"):
+        render(scene, "tree.png")
+    for i in range(options.frames if options.part in ("all","loop") else 0):
+        phase = math.tau*i/options.frames
+        for obj in movable:
+            obj.rotation_euler.y = .013*math.sin(phase)
+            if obj not in (trunk, foliage):
+                obj.delta_location.x = obj.location.z*.012*math.sin(phase+.12*obj.location.z)
+        render(scene, f"loop-{i:03d}.png")
+
+if options.part in ("all","still"):
+    scene = fresh_scene()
+    rng = random.Random(options.seed+232)
+    wood, green = Geometry(), Geometry()
+    zero = Vector()
+    for i in range(57):
+        x = (i-28)*.158
+        center = Vector((x,rng.uniform(-.08,.06), -.12*math.cos(i*.24)))
+        direction = Vector((rng.choice([-1,1])*rng.uniform(.22,.58), rng.uniform(-.24,.17), rng.uniform(-.22,.16)))
+        wood.tube(center,center+direction,.015,.003,5,zero,0,(.096,.043,.017))
+        for j in range(140):
+            t = rng.random()
+            p = center + direction*t
+            facing = Vector((direction.x*.36,rng.uniform(-.3,.27),rng.uniform(-.28,.22))).normalized()
+            c = rng.uniform(.48,1.16)*(.55+.44*t)
+            green.needle(p,facing,direction.normalized(),rng.uniform(.064,.19),.008,zero,0,(.027*c,.125*c,.061*c))
+    wood.object("Woven stems",.85)
+    green.object("Layered fir sprigs",.8)
+    berries = material("Winter berries",(.33,.012,.028),.28,0,.54)
+    cones = material("Cone scales",(.14,.073,.033),.81)
+    brass = material("Garland brass",(.64,.39,.13),.26,.81)
+    satin=material("Garnet ribbon",(.28,.023,.044),.45,.08,.18)
+    lamp=material("Garland filament",(1,.64,.20))
+    shader=lamp.node_tree.nodes.get("Principled BSDF")
+    (shader.inputs.get("Emission Color") or shader.inputs["Emission"]).default_value=(1,.48,.12,1)
+    shader.inputs["Emission Strength"].default_value=3
+    for i in range(35):
+        x=(i-17)*.253
+        sphere("Golden lamp", (x,-.28,-.16+.12*math.cos(i*.52)),(.024,)*3,lamp)
+    for x in [-2.55,.24,3.21]:
+        for sign in [-1,1]:
+            bow=sphere("Ribbon loop",(x+sign*.146,-.31,-.02),(.18,.036,.082),satin)
+            bow.rotation_euler.y=-sign*.29
+        sphere("Ribbon knot",(x,-.346,-.02),(.064,.044,.062),satin)
+    for center in [-3.6,-2.12,-.38,1.27,2.75,4.02]:
+        for n in range(6):
+            sphere("Berry", (center+rng.uniform(-.22,.22),-.29+rng.uniform(-.05,.05), rng.uniform(-.17,.14)),(.039,)*3,berries)
+        for j in range(24):
+            a = j*2.399963
+            r = .081*math.sin(math.pi*(j+4)/30)
+            obj = sphere("Pinecone scale", (center+.31+math.cos(a)*r,-.21+math.sin(a)*r,-.29+j*.014),(.047,.031,.029),cones)
+            obj.rotation_euler.z = a
+        sphere("Satin bauble",(center-.21,-.12,-.27),(.075,)*3,brass)
+    camera_and_lights(scene,(0,0,0),(0,-14,1.1),9.75, min(2048, pixels*3), max(72, pixels//3))
+    render(scene,"garland.png")
+
+if options.part in ("all", "bake"):
+    scene = fresh_scene()
+    resolution = options.texture_size
+    scene.cycles.samples = max(4, min(options.samples, 32))
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=96, y_subdivisions=96, size=2, calc_uvs=True)
+    high = bpy.context.object
+    high.name = "Raised bark plates"
+    for vertex in high.data.vertices:
+        x, y, _ = vertex.co
+        warp = x*46 + .63*math.sin(y*8+x*6) + .46*math.sin(y*19)
+        vertex.co.z = .031 + .017*math.sin(warp)**3 + .006*math.sin(x*115+y*12)
+    for polygon in high.data.polygons:
+        polygon.use_smooth = True
+    bpy.ops.mesh.primitive_plane_add(size=2)
+    low = bpy.context.object
+    mat = material("Bark bake target",(.26,.16,.09))
+    low.data.materials.append(mat)
+    node = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    mat.node_tree.nodes.active = node
+    scene.render.bake.margin = 4
+    for kind in ("NORMAL","AO"):
+        target = low if kind == "NORMAL" else high
+        if kind == "AO":
+            high.data.materials.append(mat)
+            low.hide_render = True
+        bpy.ops.object.select_all(action="DESELECT")
+        target.select_set(True)
+        high.select_set(True)
+        bpy.context.view_layer.objects.active = target
+        image = bpy.data.images.new(kind, width=resolution,height=resolution,alpha=False)
+        image.colorspace_settings.name = "Non-Color"
+        node.image = image
+        started = time.monotonic()
+        bpy.ops.object.bake(type=kind, use_selected_to_active=(kind=="NORMAL"), cage_extrusion=.085)
+        image.filepath_raw = str(out/(kind.lower()+".png"))
+        image.file_format = "PNG"
+        image.save()
+        stats["bake_"+kind.lower()] = round(time.monotonic()-started,3)
+if options.part in ("all","bake"):
+    # Lat-long radiance probe of three broad studio sources and diffuse sky.
+    width, height = 96, 48
+    probe = bytearray(f"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {height} +X {width}\n".encode())
+    lobes = [(Vector((.4,.62,.69)).normalized(), 8, (4.4, 2.6, 1.3)),
+             (Vector((-.85,.3,.15)).normalized(), 15, (.72,1.36,1.20)),
+             (Vector((.15,.81,-.58)).normalized(), 10, (1.8,2.1,2.7))]
+    for y in range(height):
+        row = []
+        elevation = math.pi*(.5-(y+.5)/height)
+        for x in range(width):
+            longitude = math.tau*(x+.5)/width
+            direction = Vector((math.cos(longitude)*math.cos(elevation),
+                                math.sin(elevation),math.sin(longitude)*math.cos(elevation)))
+            light = [.035,.046,.042]
+            for center, sharpness, color in lobes:
+                weight = math.exp((direction.dot(center)-1)*sharpness)
+                for i,value in enumerate(color):
+                    light[i] += value*weight
+            m,e = math.frexp(max(light))
+            scale = m*256/max(light)
+            row.append(tuple(min(255, int(value*scale)) for value in light)+(e+128,))
+        probe.extend((2,2,0,width))
+        for i in range(4):
+            probe.append(width)
+            probe.extend(r[i] for r in row)
+    (out/"studio.hdr").write_bytes(probe)
+
+(out / "stages.json").write_text(json.dumps(stats,indent=2))
