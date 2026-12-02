@@ -16,7 +16,7 @@ args.add_argument("--samples", type=int, required=True)
 args.add_argument("--resolution", type=int, required=True)
 args.add_argument("--frames", type=int, required=True)
 args.add_argument("--seed", type=int, required=True)
-args.add_argument("--part", choices=("all","models","still","loop","bake"), default="all")
+args.add_argument("--part", choices=("all","models","still","loop","bake","header"), default="all")
 args.add_argument("--texture-size", type=int, default=256)
 args.add_argument("--no-denoise", action="store_true")
 options = args.parse_args(sys.argv[sys.argv.index("--") + 1:])
@@ -295,6 +295,82 @@ def render(scene, name):
     stats[name] = round(time.monotonic()-start,3)
 
 
+def crown_corner(name, seed_offset):
+    scene = fresh_scene()
+    rng = random.Random(options.seed + seed_offset)
+    bark, fir, ribbon = Geometry(), Geometry(), Geometry()
+    root = Vector((-1.67, .14, .29))
+    directions = [(2.41, .02, -.11), (1.64, -.17, -.53), (1.12, -.24, -.64),
+                  (.72, .19, -.67), (1.98, .28, .07), (2.67, .21, .06), (1.37, -.12, -.34),
+                  (1.78, -.19, -.17), (.93, -.25, -.46), (1.20, -.30, -.08), (2.14, -.24, -.31)]
+    for index, (x, y, z) in enumerate(directions):
+        start = root + Vector((rng.uniform(-.15, .16), rng.uniform(-.12, .12), rng.uniform(-.06, .07)))
+        tip = start + Vector((x*rng.uniform(.89, 1.04), y, z + rng.uniform(-.09, .09)))
+        axis = (tip-start).normalized()
+        side = axis.cross(Vector((0, 1, 0))).normalized()
+        middle = start.lerp(tip, .49) + Vector((0, rng.uniform(-.12, .12), -.082))
+        bark.tube(start, middle, .019, .009, 7, root, 0, (.059, .036, .021))
+        bark.tube(middle, tip, .009, .002, 5, root, 0, (.059, .036, .021))
+        for twig in range(2, 18):
+            along = twig / 19
+            base = start.lerp(middle, along*2) if along < .5 else middle.lerp(tip, (along-.5)*2)
+            for sign in (-1, 1):
+                spread = (.24*(1-along) + .059) * rng.uniform(.7, 1.28)
+                end = base + axis*(.12 + spread*.37) + sign*side*spread + Vector((0, rng.uniform(-.23, .16), 0))
+                shoot = (end-base).normalized()
+                bark.tube(base, end, .006, .0015, 4, root, 0, (.063, .051, .025))
+                for needle in range(28):
+                    t = (needle + rng.random()) / 28
+                    facing = (shoot*.45 + side*rng.uniform(-1, 1) +
+                              Vector((0, rng.uniform(-1.12, .8), 0))).normalized()
+                    tint = (.58 + along*.40) * rng.uniform(.64, 1.32)
+                    fir.needle(base.lerp(end, t), facing, shoot, rng.uniform(.065, .176)*(1-t*.30),
+                               .0061, root, 0, (.041*tint, (.167 + (index % 3)*.023)*tint, .076*tint))
+    bark.object("Fir branch structure", .82)
+    fir.object("Layered fir needles", .76)
+
+    berry = material("Red winter berries", (.36, .015, .031), .27, 0, .48)
+    for x, y, z in [(-1.23, -.33, .09), (-.57, -.29, .03), (-.99, -.32, -.27)]:
+        for i in range(5):
+            angle = math.tau*i/5 + rng.uniform(-.25, .25)
+            size = rng.uniform(.025, .042)
+            sphere("Berry", (x+.08*math.cos(angle), y+rng.uniform(-.07, .04), z+.077*math.sin(angle)), (size,)*3, berry)
+
+    cone = material("Toasted pinecone scales", (.20, .094, .039), .81)
+    for x, y, z, tilt in [(-1.15, -.19, -.17, .53), (-.71, -.08, -.15, -.41)]:
+        for i in range(28):
+            angle = i*2.399963
+            reach = .081*math.sin(math.pi*(i+4)/33)
+            step = i*.0093
+            scale = sphere("Pinecone scale", (x+math.cos(angle)*reach + step*tilt,
+                           y+math.sin(angle)*reach, z-step), (.052, .031, .029), cone)
+            scale.rotation_euler.y = tilt + .42*math.cos(angle)
+
+    knot = Vector((-.81 + rng.uniform(-.10, .11), -.40, .14))
+    for sign in (-1, 1):
+        for tail in (False, True):
+            vertices = []
+            for i in range(19):
+                t = i/18
+                if tail:
+                    center = knot + Vector((sign*(.11*t + .038*t*t), -.036*math.sin(t*math.pi), -.23*t))
+                    width = .035*(1 + t*.19)
+                else:
+                    center = knot + Vector((sign*.202*math.sin(t*math.pi), -.096*math.sin(t*math.tau), .105*math.sin(t*math.pi)))
+                    width = .025 + .027*math.sin(math.pi*t)
+                cross = Vector((.93, .29*math.sin(math.tau*t), 0)) if tail else Vector((.27*sign, .36*math.sin(math.pi*t), .9))
+                vertices.extend((center + cross*width, center - cross*width))
+            ribbon.shape(vertices, [(2*i,2*i+1,2*i+3,2*i+2) for i in range(18)], root, 0, (.30, .026, .045))
+    fabric = ribbon.object("Folded ribbon", .40)
+    fabric.modifiers.new("Fabric thickness", "SOLIDIFY").thickness = .006
+    satin = material("Ribbon knot", (.29, .028, .044), .40, .05, .2)
+    sphere("Ribbon knot", knot, (.049, .037, .040), satin)
+
+    pixels = max(180, min(768, options.resolution))
+    camera_and_lights(scene, (-.02, 0, -.04), (-.02, -9, 1.86), 3.15, pixels, round(pixels*.37))
+    render(scene, name)
+
+
 if options.part in ("all","models"):
     for level, density in (("medium", 2), ("high", 3), ("ultra", 5), ("extreme", 8)):
         fresh_scene()
@@ -323,52 +399,11 @@ if options.part in ("all","still","loop"):
                 obj.delta_location.x = obj.location.z*.012*math.sin(phase+.12*obj.location.z)
         render(scene, f"loop-{i:03d}.png")
 
-if options.part in ("all","still"):
-    scene = fresh_scene()
-    rng = random.Random(options.seed+232)
-    wood, green = Geometry(), Geometry()
-    zero = Vector()
-    for i in range(101):
-        x = (i % 51 - 25)*.18 + rng.uniform(-.08,.08)
-        center = Vector((x,rng.uniform(-.11,.09), -.16*math.cos(x*1.71)-.16*(i//51)+rng.uniform(-.05,.06)))
-        direction = Vector((rng.choice([-1,1])*rng.uniform(.22,.58), rng.uniform(-.24,.17), rng.uniform(-.28,.21)))
-        wood.tube(center,center+direction,.015,.003,5,zero,0,(.096,.043,.017))
-        for j in range(126):
-            t = rng.random()
-            p = center + direction*t
-            facing = Vector((direction.x*.36,rng.uniform(-.3,.27),rng.uniform(-.28,.22))).normalized()
-            c = rng.uniform(.48,1.16)*(.55+.44*t)
-            green.needle(p,facing,direction.normalized(),rng.uniform(.064,.19),.008,zero,0,(.038*c,.147*c,.065*c))
-    wood.object("Woven stems",.85)
-    green.object("Layered fir sprigs",.8)
-    berries = material("Winter berries",(.33,.012,.028),.28,0,.54)
-    cones = material("Cone scales",(.14,.073,.033),.81)
-    brass = material("Garland brass",(.64,.39,.13),.26,.81)
-    satin=material("Garnet ribbon",(.28,.023,.044),.45,.08,.18)
-    lamp=material("Garland filament",(1,.64,.20))
-    shader=lamp.node_tree.nodes.get("Principled BSDF")
-    (shader.inputs.get("Emission Color") or shader.inputs["Emission"]).default_value=(1,.48,.12,1)
-    shader.inputs["Emission Strength"].default_value=3
-    for i in range(35):
-        x=(i-17)*.253
-        sphere("Golden lamp", (x,-.28,-.16+.12*math.cos(i*.52)),(.024,)*3,lamp)
-    for x in [-2.55,.24,3.21]:
-        for sign in [-1,1]:
-            bow=sphere("Ribbon loop",(x+sign*.146,-.31,-.02),(.18,.036,.082),satin)
-            bow.rotation_euler.y=-sign*.29
-        sphere("Ribbon knot",(x,-.346,-.02),(.064,.044,.062),satin)
-    for center in [-3.6,-2.12,-.38,1.27,2.75,4.02]:
-        for n in range(6):
-            sphere("Berry", (center+rng.uniform(-.22,.22),-.29+rng.uniform(-.05,.05), rng.uniform(-.17,.14)),(.039,)*3,berries)
-        for j in range(24):
-            a = j*2.399963
-            r = .081*math.sin(math.pi*(j+4)/30)
-            obj = sphere("Pinecone scale", (center+.31+math.cos(a)*r,-.21+math.sin(a)*r,-.29+j*.014),(.047,.031,.029),cones)
-            obj.rotation_euler.z = a
-        sphere("Satin bauble",(center-.21,-.12,-.27),(.075,)*3,brass)
-    camera_and_lights(scene,(0,0,0),(0,-14,1.1),9.75, min(2048, pixels*3), max(72, pixels//3))
-    render(scene,"garland.png")
+if options.part in ("all", "header"):
+    crown_corner("crown-left.png", 232)
+    crown_corner("crown-right.png", 417)
 
+if options.part in ("all","still"):
     scene = fresh_scene()
     rng = random.Random(options.seed + 177)
     sprig = Geometry()

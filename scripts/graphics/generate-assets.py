@@ -126,7 +126,13 @@ def models(path, log):
 
 def still(path,log):
     render("still",path,log,samples=args.samples,resolution=args.resolution)
-    for name in ("tree","garland","sprig"):
+    for name in ("tree","sprig"):
+        webp(path,log,f"{name}.png",f"{name}.webp")
+
+
+def header(path, log):
+    render("header",path,log,samples=args.samples,resolution=args.resolution)
+    for name in ("crown-left","crown-right"):
         webp(path,log,f"{name}.png",f"{name}.webp")
 
 
@@ -165,6 +171,7 @@ with (cache/"run.lock").open("w") as guard, (destination.parent/(".graphics-"+de
     stages = {
         "models":stage("models",[args.seed],models),
         "still":stage("still",render_args,still),
+        "header":stage("header",render_args,header),
         "loop":stage("loop",render_args+[args.frames],loop),
         "bake":stage("bake",[args.samples,args.texture_size,args.seed],bake),
     }

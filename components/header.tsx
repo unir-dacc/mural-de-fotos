@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { ChristmasGarland } from "@/components/christmas/christmas-garland";
 import { SeasonalControls } from "@/components/christmas/settings";
 import {
   DropdownMenu,
@@ -56,28 +55,28 @@ export default function Header() {
 
   return (
     <header className="mural-header border-b sticky top-0 bg-background z-50">
-      <ChristmasGarland />
       <div className="container mx-auto px-4 py-3 flex justify-between items-center">
-        <Link href="/" className="text-xl font-bold">
+        <Link href="/" className="shrink-0 text-xl font-bold tracking-tight">
           Mural UNIR
         </Link>
 
-        {/* Mobile menu button */}
-        <button
-          className="md:hidden"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
-          aria-expanded={mobileMenuOpen}
-        >
-          {mobileMenuOpen ? (
-            <X className="h-6 w-6" />
-          ) : (
-            <Menu className="h-6 w-6" />
-          )}
-        </button>
+        <div className="flex items-center gap-1 md:hidden">
+          <SeasonalControls />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mural-mobile-navigation"
+          >
+            {mobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </Button>
+        </div>
 
         {/* Desktop navigation */}
-        <div className="hidden md:flex items-center gap-2">
+        <nav aria-label="Navegação do mural" className="hidden md:flex items-center gap-2">
           <ThemeToggle />
           <SeasonalControls />
 
@@ -157,11 +156,12 @@ export default function Header() {
               )}
             </>
           )}
-        </div>
+        </nav>
 
         {/* Mobile navigation */}
-        {mobileMenuOpen && (
-          <div className="md:hidden fixed inset-x-0 top-[57px] bg-background border-b shadow-lg z-40">
+        <nav id="mural-mobile-navigation" aria-label="Navegação do mural" hidden={!mobileMenuOpen}
+          className="mural-mobile-navigation md:hidden absolute inset-x-0 top-full bg-background border-b shadow-lg max-h-[calc(100dvh-7rem)] overflow-y-auto">
+          {mobileMenuOpen && (
             <div className="flex flex-col p-4 space-y-3">
               <Button
                 variant="outline"
@@ -176,8 +176,6 @@ export default function Header() {
                 <span className="text-sm font-medium">Tema</span>
                 <ThemeToggle />
               </div>
-
-              <SeasonalControls mobile />
 
               <Button variant="ghost" asChild className="justify-start w-full">
                 <Link href="/about">
@@ -263,8 +261,8 @@ export default function Header() {
                 </>
               )}
             </div>
-          </div>
-        )}
+          )}
+        </nav>
       </div>
     </header>
   );

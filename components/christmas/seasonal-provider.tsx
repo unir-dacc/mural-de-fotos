@@ -16,10 +16,11 @@ type SeasonalState = {
 };
 
 const SeasonalContext = createContext<SeasonalState | null>(null);
+export const bundledSeasonalManifest = parseManifest(bundledManifest);
 
 export function SeasonalProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const [manifest, setManifest] = useState(() => parseManifest(bundledManifest));
+  const [manifest, setManifest] = useState(bundledSeasonalManifest);
   const [preferences, setPreferences] = useState(defaults);
   const [ready, setReady] = useState(false);
   const [reduced, setReduced] = useState(true);

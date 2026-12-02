@@ -19,6 +19,8 @@ const selectedPresets = process.env.MURAL_PRESET?.split(",") || ["Fallback", "Li
 const still = process.env.MURAL_STILL === "1";
 const compareV2 = process.env.MURAL_BROWSER_TASK === "v2";
 const onlyAccessibility = process.env.MURAL_BROWSER_TASK === "accessibility";
+const onlyHeader = process.env.MURAL_BROWSER_TASK === "header";
+const legacyHeader = process.env.MURAL_LEGACY_HEADER === "1";
 const screenshotStyle = ".christmas-meter, nextjs-portal { visibility: hidden; }";
 const preferenceKey = "mural-christmas-v1";
 
@@ -26,7 +28,7 @@ await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN || undefined,
   headless: true,
-  args: onlyRegression
+  args: onlyRegression || onlyHeader
     ? ["--no-sandbox", "--disable-webgl"]
     : ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
@@ -155,7 +157,90 @@ async function measureGraphics(page, scope) {
   return { ...values.at(-1), fps: values.reduce((sum, value) => sum + value.fps, 0) / values.length };
 }
 
-try {
+async function waitForCrown(page) {
+  const crown = page.locator(".christmas-crown");
+  await crown.waitFor();
+  await page.waitForFunction(() => {
+    const branches = [...document.querySelectorAll(".christmas-crown-branch")];
+    return branches.length === 2 && branches.every((branch) => branch.naturalWidth > 0);
+  });
+  return crown;
+}
+
+async function captureHeader() {
+  for (const [name, size] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }]]) {
+    for (const theme of ["dark", "light"]) {
+      const mobile = name === "mobile";
+      const session = await context({ viewport: size, isMobile: mobile, hasTouch: mobile, colorScheme: theme, reducedMotion: "reduce" });
+      const page = await session.newPage();
+      observe(page);
+      await page.addInitScript(([key, prefs]) => localStorage.setItem(key, JSON.stringify(prefs)),
+        [preferenceKey, { ...decorated(), preset: "Lite", monitor: false }]);
+      assert.equal((await page.goto(home)).status(), 200);
+      await page.locator(`html.${theme}[data-season-still]`).waitFor();
+      await page.locator(".photo-item").first().waitFor();
+      await page.getByRole("link", { name: "Mural UNIR" }).waitFor();
+      if (legacyHeader) {
+        await page.waitForFunction(() => document.querySelector(".christmas-garland")?.naturalWidth > 0);
+      } else {
+        const crown = await waitForCrown(page);
+        assert.equal(await crown.getAttribute("data-animated"), null);
+        assert.equal(await crown.evaluate((element) => getComputedStyle(element).pointerEvents), "none");
+        const header = page.locator("header.mural-header");
+        assert.equal(await header.locator(".christmas-crown").count(), 0);
+        const crownBounds = await crown.boundingBox();
+        const headerBounds = await header.boundingBox();
+        const leftBranch = await crown.locator(".christmas-crown-branch-left").boundingBox();
+        const rightBranch = await crown.locator(".christmas-crown-branch-right").boundingBox();
+        assert.ok(crownBounds.y + crownBounds.height <= headerBounds.y);
+        assert.ok(leftBranch.x + leftBranch.width > 20 && rightBranch.x < size.width - 20);
+        assert.ok(headerBounds.height <= 56);
+        assert.notEqual(await header.evaluate((element) => getComputedStyle(element).backdropFilter), "none");
+        await page.waitForFunction(() => document.querySelector(".christmas-crown-cord")?.width === innerWidth);
+        await button(page, "Gráficos").waitFor();
+        assert.equal(await button(page, "Gráficos").getAttribute("aria-description"), "Preset selecionado Lite");
+      }
+      await page.screenshot({ path: artwork(`${name}-${theme}`), clip: { x: 0, y: 0, width: size.width, height: 460 }, style: screenshotStyle });
+      if (!legacyHeader) {
+        const graphics = button(page, "Gráficos");
+        await graphics.press("Enter");
+        await page.getByLabel("Qualidade gráfica").selectOption("Medium");
+        await button(page, "Aplicar").click();
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+        assert.equal(await graphics.getAttribute("aria-description"), "Preset selecionado Medium");
+        await page.evaluate(() => window.scrollTo(0, 240));
+        await page.waitForFunction(() => scrollY > 100 && document.querySelector(".mural-header").getBoundingClientRect().top === 0);
+        if (mobile) {
+          await button(page, "Abrir menu").click();
+          const menu = page.getByRole("navigation", { name: "Navegação do mural" });
+          await menu.getByRole("button", { name: "Enviar Foto" }).waitFor();
+          await menu.getByRole("button", { name: /Mudar para tema/ }).waitFor();
+          const bounds = await menu.boundingBox();
+          assert.ok(bounds.y >= 50 && bounds.y <= 56);
+          await button(page, "Fechar menu").click();
+          await page.setViewportSize({ width: 320, height: 780 });
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+        }
+        const navigation = mobile ? page.locator("#mural-mobile-navigation") : page.getByRole("navigation", { name: "Navegação do mural" });
+        if (mobile) await button(page, "Abrir menu").click();
+        for (const label of ["Sobre", "Criar Conta", "Login"]) await navigation.getByRole("link", { name: label }).waitFor();
+        if (!mobile && theme === "dark") {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.emulateMedia({ reducedMotion: "no-preference" });
+          await page.locator(".christmas-crown[data-animated]").waitFor();
+          const cord = page.locator(".christmas-crown-cord");
+          const resting = await cord.evaluate((canvas) => canvas.toDataURL());
+          await page.waitForFunction((image) => document.querySelector(".christmas-crown-cord").toDataURL() !== image, resting);
+        }
+      }
+      await session.close();
+    }
+  }
+  assert.deepEqual(consoleErrors, []);
+  console.log("Topo verificado em desktop e mobile, nos temas claro e escuro");
+}
+
+async function runGallery() {
   const desktop = await context({ colorScheme: "dark" });
   const page = await desktop.newPage();
   observe(page);
@@ -167,9 +252,9 @@ try {
   const start = Date.now();
   if (process.env.MURAL_VERIFY_ROUTES === "1") {
     assert.equal((await page.goto(origin + "/")).status(), 404);
-    assert.equal(await page.locator(".christmas-garland").count(), 0);
+    assert.equal(await page.locator(".christmas-crown").count(), 0);
     assert.equal((await page.goto(home + "/nao-existe")).status(), 404);
-    assert.equal(await page.locator(".christmas-garland").count(), 0);
+    assert.equal(await page.locator(".christmas-crown").count(), 0);
   }
   assert.equal((await page.goto(home, { waitUntil: "domcontentloaded" })).status(), 200);
   await season(page, { ...decorated(), season: "off", monitor: false });
@@ -200,9 +285,8 @@ try {
       if (process.env.MURAL_LEGACY_GARLAND === "1") {
         console.log("Guirlandas na versão anterior, após carregar os assets:", await page.locator(".christmas-garland").count());
       } else {
-        await page.locator("header.mural-header .christmas-garland").waitFor();
-        await page.waitForFunction(() => document.querySelector(".christmas-garland")?.naturalWidth > 0);
-        assert.equal(await page.locator(".christmas-garland").evaluate((img) => getComputedStyle(img).pointerEvents), "none");
+        const crown = await waitForCrown(page);
+        assert.equal(await crown.evaluate((element) => getComputedStyle(element).pointerEvents), "none");
       }
       const ready = performance.now() - started;
       const sample = fallback ? await measureStandard(page) : await measureGraphics(page, ".christmas-ambient");
@@ -314,7 +398,7 @@ try {
     assert.ok(requests.some(({ path }) => path === "/labeling"));
     await page.goto(home);
     await page.locator(".photo-item").first().waitFor();
-    await button(page, "Preferências da temporada").click();
+    await button(page, "Gráficos").click();
     await page.getByLabel("Tema sazonal").selectOption("off");
     await button(page, "Aplicar").click();
     await page.locator(".christmas-ambient").waitFor({ state: "detached" });
@@ -349,8 +433,7 @@ try {
     const overflow = await mobilePage.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.equal(overflow, 0);
     await mobilePage.screenshot({ path: artwork("mural-mobile"), style: screenshotStyle });
-    await button(mobilePage, "Abrir menu").click();
-    await button(mobilePage, "Preferências da temporada").click();
+    await button(mobilePage, "Gráficos").click();
     await mobilePage.getByLabel("Qualidade gráfica").waitFor();
     assert.equal(await mobilePage.locator(".christmas-ambient canvas").count(), 0);
     await mobile.close();
@@ -372,12 +455,12 @@ try {
     await fallbackPage.locator('[data-graphics-failure="webgl2"]').waitFor({ state: "attached" });
     await fallbackPage.locator(".christmas-tree-poster").waitFor();
     assert.equal(await fallbackPage.locator(".christmas-ambient canvas").count(), 0);
-    await fallbackPage.waitForFunction(() => document.querySelector(".christmas-garland")?.naturalWidth > 0);
+    await waitForCrown(fallbackPage);
     if (process.env.MURAL_VERIFY_ROUTES === "1") {
       await fallbackPage.route("**/christmas/manifest.json", (route) => route.fulfill({ status: 503 }));
       await fallbackPage.reload();
-      await fallbackPage.waitForFunction(() => document.querySelector(".christmas-garland")?.naturalWidth > 0);
-      await fallbackPage.getByRole("button", { name: "Preferências da temporada" }).click();
+      await waitForCrown(fallbackPage);
+      await button(fallbackPage, "Gráficos").click();
       await fallbackPage.getByLabel("Qualidade gráfica").waitFor();
       await fallbackPage.keyboard.press("Escape");
       console.log("Release embarcada e controles do cabeçalho verificados após erro no manifesto");
@@ -385,7 +468,7 @@ try {
     await fallbackPage.screenshot({ path: artwork("sem-webgl2"), style: screenshotStyle });
     await fallbackPage.setViewportSize({ width: 2560, height: 1440 });
     await fallbackPage.locator(".christmas-tree-poster").screenshot({ path: artwork("arvore-e-presentes") });
-    await fallbackPage.locator(".mural-header").screenshot({ path: artwork("guirlanda") });
+    await fallbackPage.locator(".christmas-crown").screenshot({ path: artwork("guirlanda") });
     await fallbackPage.unroute(apiOrigin + "/**");
     await fallbackPage.route(apiOrigin + "/**", (route) => route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" } }));
     await fallbackPage.reload();
@@ -405,6 +488,11 @@ try {
   await writeFile(path.join(output, "benchmark.json"), JSON.stringify(result, null, 2) + "\n");
   assert.deepEqual(consoleErrors, []);
   console.log(JSON.stringify(result, null, 2));
+}
+
+try {
+  if (onlyHeader) await captureHeader();
+  else await runGallery();
 } finally {
   await browser.close();
 }

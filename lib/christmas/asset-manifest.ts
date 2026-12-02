@@ -10,7 +10,7 @@ export function parseManifest(value: unknown): AssetManifest {
   if (manifest?.schema !== 1 || !manifest.assets || typeof manifest.assets !== "object") {
     throw new Error("Invalid graphics manifest");
   }
-  for (const mandatory of ["tree.webp", "tree-loop.webp", "garland.webp", "attachments.json",
+  for (const mandatory of ["tree.webp", "tree-loop.webp", "attachments.json",
     "medium.glb", "high.glb", "ultra.glb", "extreme.glb", "normal.webp", "ao.webp", "studio.hdr"]) {
     if (!Object.hasOwn(manifest.assets, mandatory)) throw new Error("Incomplete graphics manifest");
   }

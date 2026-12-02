@@ -15,7 +15,7 @@ args = parser.parse_args()
 directory = args.directory.resolve()
 data = args.manifest.read_bytes()
 manifest = json.loads(data)
-required = {"tree.webp","tree-loop.webp","garland.webp","attachments.json","medium.glb","high.glb",
+required = {"tree.webp","tree-loop.webp","attachments.json","medium.glb","high.glb",
             "ultra.glb","extreme.glb","normal.webp","ao.webp","studio.hdr"}
 if manifest.get("schema") != 1 or not required <= manifest.get("assets", {}).keys():
     parser.error("incomplete graphics release")

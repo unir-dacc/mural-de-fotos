@@ -26,11 +26,6 @@
       "sha256": "e1ff8af8da973db20267338088be6b1af463578a5051f618ee3b01494f2a7467",
       "bytes": 2860540
     },
-    "garland.webp": {
-      "path": "garland-a8f11e1479fa745e.webp",
-      "sha256": "a8f11e1479fa745e96950848273c45e66a08297eb310d4e4c6054cb9f8288c65",
-      "bytes": 149126
-    },
     "sprig.webp": {
       "path": "sprig-f4ce4f4cb7c1dd05.webp",
       "sha256": "f4ce4f4cb7c1dd052a1475c4303236fed7209b34561e3928cf8cd173b0e0a1ea",
@@ -60,6 +55,16 @@
       "path": "studio-3049f30587ba8c9c.hdr",
       "sha256": "3049f30587ba8c9cf8a8140c344cdd3782b77667e0d594102338c03678bb3778",
       "bytes": 18863
+    },
+    "crown-left.webp": {
+      "path": "crown-left-bd37f265fa46ec27.webp",
+      "sha256": "bd37f265fa46ec2786a2905b1423aa52616ac2320e7598bbb934779e993dd716",
+      "bytes": 74108
+    },
+    "crown-right.webp": {
+      "path": "crown-right-7e125271e22c7713.webp",
+      "sha256": "7e125271e22c77136ff90e85c450e6621f14f4ad1cbfe4ae77c2a193c6baf397",
+      "bytes": 67506
     }
   }
 }

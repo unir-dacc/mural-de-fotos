@@ -9,10 +9,6 @@ import {
 } from "@/lib/christmas/preferences";
 import { useSeason } from "./seasonal-provider";
 
-export function SeasonalControls({ mobile }: { mobile?: boolean }) {
-  return <SeasonalSettings compact={!mobile} />;
-}
-
 function SettingsForm({ onDone }: { onDone: () => void }) {
   const { preferences, update } = useSeason();
   const [draft, setDraft] = useState<Preferences>(preferences);
@@ -71,14 +67,20 @@ function SettingsForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function SeasonalSettings({ compact }: { compact: boolean }) {
+export function SeasonalControls() {
+  const { preferences } = useSeason();
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="ghost" size={compact ? "icon" : "sm"} aria-label="Preferências da temporada" title="Preferências da temporada">
+        <Button type="button" variant="outline" size="sm" className="mural-graphics-button min-h-9"
+          aria-label="Gráficos" aria-description={`Preset selecionado ${preferences.preset}`}
+          title={`Gráficos · ${preferences.preset}`}>
           <SlidersHorizontal className="size-4" aria-hidden="true" />
-          {!compact && <span>Preferências da temporada</span>}
+          <span className="hidden min-[360px]:inline">Gráficos</span>
+          <span className="mural-graphics-preset hidden rounded-sm px-1.5 py-0.5 text-xs leading-none min-[375px]:inline md:hidden lg:inline">
+            {preferences.preset}
+          </span>
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto rounded-lg">

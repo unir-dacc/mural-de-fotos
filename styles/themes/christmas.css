@@ -47,24 +47,94 @@
   background: var(--background);
 }
 
-[data-season="christmas"] .mural-header > .container { position: relative; z-index: 1; }
-
-.christmas-garland {
-  position: absolute;
-  top: -10px;
-  left: 0;
-  width: 100%;
-  height: clamp(35px, 3.7vw, 72px);
+.christmas-crown {
+  position: relative;
+  block-size: clamp(38px, 4.5vw, 64px);
+  overflow: clip;
   pointer-events: none;
-  opacity: .96;
-  mask-image: linear-gradient(#000 65%, transparent 98%);
-  max-width: none;
-  object-fit: fill;
-  transform-origin: top center;
+  background: linear-gradient(180deg, #101e17, #192a21 85%, #101d16);
+  box-shadow: inset 0 -1px #c7a16a47;
 }
 
-.christmas-garland-sway {
-  animation: christmas-sway 7s ease-in-out infinite alternate;
+.christmas-crown-cord,
+.christmas-crown-branch {
+  position: absolute;
+  inset-block-start: 0;
+  block-size: 100%;
+}
+
+.christmas-crown-cord {
+  inset-inline: 0;
+  inline-size: 100%;
+}
+
+.christmas-crown-branch {
+  inline-size: auto;
+  max-inline-size: none;
+  filter: drop-shadow(0 3px 4px #0009);
+}
+
+.christmas-crown-branch-left {
+  inset-inline-start: -4px;
+  transform-origin: left 13%;
+}
+
+.christmas-crown-branch-right {
+  inset-inline-end: -4px;
+  scale: -1 1;
+  transform-origin: center 13%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-crown[data-animated] .christmas-crown-branch {
+    animation: christmas-branch-sway 6s ease-in-out infinite alternate;
+  }
+  .christmas-crown[data-animated] .christmas-crown-branch-right {
+    animation-delay: -2.3s;
+    animation-duration: 7s;
+  }
+}
+
+@keyframes christmas-branch-sway {
+  from { rotate: -.65deg; }
+  to { rotate: .65deg; }
+}
+
+[data-season="christmas"] .christmas-crown + .mural-header {
+  --background: #16261e;
+  --foreground: #f9f3e7;
+  --muted-foreground: #d6cfc0;
+  --primary: #e9d1a1;
+  --primary-foreground: #18241b;
+  --accent: #26382e;
+  --accent-foreground: #fff7e7;
+  --border: #748072;
+  --input: #748072;
+  --ring: #e9d1a1;
+  color: var(--foreground);
+  background: rgb(13 28 21 / .92);
+  border-bottom-color: #a38a604f;
+  box-shadow: 0 4px 18px #0d1c211c;
+  backdrop-filter: blur(18px) saturate(1.15);
+}
+
+:root.light[data-season="christmas"] .christmas-crown + .mural-header {
+  background: rgb(25 42 32 / .93);
+}
+
+.christmas-crown + .mural-header > .container {
+  padding-block: .5rem;
+}
+
+.mural-graphics-button .mural-graphics-preset {
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.christmas-crown + .mural-header .mural-graphics-preset {
+  background: #e9d1a126;
+  color: #f3dba8;
 }
 
 .christmas-tree-poster {
@@ -112,10 +182,6 @@
   white-space: pre-line;
 }
 
-@keyframes christmas-sway {
-  from { transform: translateY(-2px) rotate(-.14deg); }
-  to { transform: translateY(0) rotate(.14deg); }
-}
 @keyframes christmas-flurry {
   to { background-position: 143px 131px; }
 }
