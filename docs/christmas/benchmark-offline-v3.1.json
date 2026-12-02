@@ -1,0 +1,65 @@
+{
+  "processor": "AMD Ryzen 7 5700U with Radeon Graphics",
+  "blender": "Blender 5.2.4 LTS",
+  "renderer": "Cycles CPU",
+  "threads": 4,
+  "settings": [
+    64,
+    640,
+    false,
+    6693
+  ],
+  "elapsedSeconds": 188.28,
+  "peakChildRssKiB": 998820,
+  "childCpuSeconds": 638.97,
+  "stages": {
+    "models": {
+      "seconds": 7.48,
+      "stagingBytes": 10561683,
+      "blender": {
+        "medium_geometry": 0.416,
+        "high_geometry": 0.474,
+        "ultra_geometry": 0.56,
+        "extreme_geometry": 0.908
+      }
+    },
+    "still": {
+      "seconds": 113.9,
+      "stagingBytes": 277847,
+      "blender": {
+        "master_geometry": 3.787,
+        "tree.png": 74.851,
+        "garland.png": 24.503,
+        "sprig.png": 2.736
+      }
+    },
+    "loop": {
+      "seconds": 62.21,
+      "stagingBytes": 202430,
+      "blender": {
+        "master_geometry": 3.853,
+        "loop-000.png": 4.782,
+        "loop-001.png": 3.883,
+        "loop-002.png": 4.825,
+        "loop-003.png": 4.896,
+        "loop-004.png": 4.093,
+        "loop-005.png": 3.508,
+        "loop-006.png": 4.083,
+        "loop-007.png": 4.155,
+        "loop-008.png": 4.121,
+        "loop-009.png": 3.832,
+        "loop-010.png": 6.247,
+        "loop-011.png": 6.021
+      }
+    },
+    "bake": {
+      "seconds": 4.66,
+      "stagingBytes": 98897,
+      "blender": {
+        "bake_normal": 0.275,
+        "bake_ao": 0.994
+      }
+    }
+  },
+  "finalBytes": 11140271
+}

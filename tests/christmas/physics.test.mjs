@@ -78,7 +78,9 @@ test("the published assets match their manifest and provide mesh deformation dat
   const { parseManifest } = await import("../../lib/christmas/asset-manifest.ts");
   const directory = new URL("../../public/christmas/", import.meta.url);
   const manifest = parseManifest(JSON.parse(await readFile(new URL("manifest.json", directory), "utf8")));
-  for (const { path, bytes, sha256 } of Object.values(manifest.assets)) {
+  const needleCounts = new Map();
+  assert.match(manifest.assets["sprig.webp"].path, /^sprig-[\da-f]+\.webp$/);
+  for (const [key, { path, bytes, sha256 }] of Object.entries(manifest.assets)) {
     const file = await readFile(new URL(path, directory));
     assert.equal(file.length, bytes);
     assert.equal(createHash("sha256").update(file).digest("hex"), sha256);
@@ -86,12 +88,19 @@ test("the published assets match their manifest and provide mesh deformation dat
       assert.equal(file.readUInt32LE(0), 0x46546c67);
       const gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)));
       assert.ok(gltf.extensionsRequired.includes("EXT_meshopt_compression"));
+      const cards = gltf.meshes.find((mesh) => mesh.name === "Needle_cards");
+      assert.ok(cards?.primitives.every(({ attributes }) => Number.isInteger(attributes.TEXCOORD_0)));
+      const shoots = gltf.meshes.find((mesh) => mesh.name === "Fir shoots");
+      assert.ok(shoots);
+      needleCounts.set(key, gltf.accessors[shoots.primitives[0].attributes.POSITION].count);
       for (const { primitives } of gltf.meshes) for (const { attributes } of primitives) {
         assert.ok(Number.isInteger(attributes._BRANCHROOT));
         assert.ok(Number.isInteger(attributes._BRANCHPHASE));
       }
     }
   }
+  const counts = ["medium.glb", "high.glb", "ultra.glb", "extreme.glb"].map((key) => needleCounts.get(key));
+  assert.ok(counts.every((count, index) => Number.isInteger(count) && (index === 0 || count > counts[index - 1])));
   assert.throws(() => parseManifest({ schema: 1, assets: {} }), /Incomplete/);
   assert.throws(() => parseManifest({
     schema: 1,

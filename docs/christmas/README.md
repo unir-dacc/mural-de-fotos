@@ -1,5 +1,7 @@
 # Ambientação natalina híbrida
 
+O [relatório da V3.1](v3.1.md) registra o refinamento visual, as capturas comparativas e as medições mais recentes. As medições abaixo documentam a V3.
+
 A decoração faz parte da página inicial do Mural UNIR. A guirlanda envolve o cabeçalho. O pinheiro e os presentes ocupam a margem direita a partir de 1680 px, sem diminuir a área da galeria. O canvas e as imagens transparentes ficam em uma camada decorativa que não recebe cliques. O compositor preserva as cores da galeria.
 
 ## Executar localmente

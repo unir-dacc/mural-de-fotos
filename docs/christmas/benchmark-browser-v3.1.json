@@ -1,0 +1,501 @@
+{
+  "processor": "AMD Ryzen 7 5700U",
+  "graphics": "SwiftShader, renderização por software",
+  "v2MediumParado": {
+    "chrome": "158.0.8127.36",
+    "viewport": {
+      "width": 1920,
+      "height": 1000
+    },
+    "dpr": 1,
+    "baseline": {
+      "fps": 23.506596538663953,
+      "frameTime": 42.541249999981375,
+      "p95": 16.800000000000182,
+      "calls": 0,
+      "triangles": 0,
+      "particles": 0
+    },
+    "modes": [
+      {
+        "preset": "Medium",
+        "fps": null,
+        "frameTime": null,
+        "p95": null,
+        "renderTime": 2296,
+        "calls": 88,
+        "triangles": 295248,
+        "particles": 1320,
+        "geometries": 77,
+        "textures": 5,
+        "width": 1920,
+        "height": 1000,
+        "dpr": 1,
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      }
+    ],
+    "totalRunMs": 15196,
+    "consoleErrors": [],
+    "requestCount": 18
+  },
+  "v3MediumParado": {
+    "chrome": "158.0.8127.36",
+    "viewport": {
+      "width": 1920,
+      "height": 1000
+    },
+    "dpr": 1,
+    "baseline": {
+      "fps": 20.350020350024206,
+      "frameTime": 49.139999999990685,
+      "p95": 83.29999999999973,
+      "calls": 0,
+      "triangles": 0,
+      "particles": 0
+    },
+    "modes": [
+      {
+        "preset": "Medium",
+        "ready": 3610.698851,
+        "fps": null,
+        "frameTime": null,
+        "p95": null,
+        "renderTime": 5.099999997764826,
+        "calls": 47,
+        "triangles": 42246,
+        "particles": 1320,
+        "geometries": 47,
+        "textures": 4,
+        "width": 1920,
+        "height": 1000,
+        "dpr": 1,
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "resource": [
+          {
+            "name": "/mural/christmas/manifest.json",
+            "transferred": 1050,
+            "bytes": 750
+          },
+          {
+            "name": "/mural/christmas/tree-efe1a507ce21a151.webp",
+            "transferred": 76210,
+            "bytes": 75910
+          },
+          {
+            "name": "/mural/christmas/medium-05098d6e3e1ca0d5.glb",
+            "transferred": 820155,
+            "bytes": 819855
+          },
+          {
+            "name": "/mural/christmas/attachments-c7a5195b5f411ef9.json",
+            "transferred": 6288,
+            "bytes": 5988
+          }
+        ]
+      }
+    ],
+    "totalRunMs": 22333,
+    "consoleErrors": [],
+    "requestCount": 27
+  },
+  "v31MediumParado": {
+    "chrome": "158.0.8127.36",
+    "viewport": {
+      "width": 1920,
+      "height": 1000
+    },
+    "dpr": 1,
+    "baseline": {
+      "fps": 20.77544342587464,
+      "frameTime": 48.133749999990684,
+      "p95": 50,
+      "calls": 0,
+      "triangles": 0,
+      "particles": 0
+    },
+    "modes": [
+      {
+        "preset": "Medium",
+        "ready": 7991.4297369999995,
+        "fps": null,
+        "frameTime": null,
+        "p95": null,
+        "renderTime": 4.100000001490116,
+        "calls": 53,
+        "triangles": 55136,
+        "particles": 1536,
+        "geometries": 53,
+        "textures": 5,
+        "width": 1920,
+        "height": 1000,
+        "dpr": 1,
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "resource": [
+          {
+            "name": "/mural/christmas/garland-a8f11e1479fa745e.webp",
+            "transferred": 149426,
+            "bytes": 149126
+          },
+          {
+            "name": "/mural/christmas/manifest.json",
+            "transferred": 1107,
+            "bytes": 807
+          },
+          {
+            "name": "/mural/christmas/tree-420d352881e0494b.webp",
+            "transferred": 85808,
+            "bytes": 85508
+          },
+          {
+            "name": "/mural/christmas/medium-9d0f8eb6ca20de60.glb",
+            "transferred": 1031379,
+            "bytes": 1031079
+          },
+          {
+            "name": "/mural/christmas/attachments-16338a4e9a7d6ad1.json",
+            "transferred": 10981,
+            "bytes": 10681
+          },
+          {
+            "name": "/mural/christmas/sprig-f4ce4f4cb7c1dd05.webp",
+            "transferred": 43414,
+            "bytes": 43114
+          }
+        ]
+      }
+    ],
+    "totalRunMs": 22333,
+    "consoleErrors": [],
+    "requestCount": 27
+  },
+  "v31HighParado": {
+    "chrome": "158.0.8127.36",
+    "viewport": {
+      "width": 1920,
+      "height": 1000
+    },
+    "dpr": 1,
+    "baseline": {
+      "fps": 21.574973031296715,
+      "frameTime": 46.34999999997206,
+      "p95": 16.800000000000182,
+      "calls": 0,
+      "triangles": 0,
+      "particles": 0
+    },
+    "modes": [
+      {
+        "preset": "High",
+        "ready": 5103.824379,
+        "fps": null,
+        "frameTime": null,
+        "p95": null,
+        "renderTime": 1.6000000014901161,
+        "calls": 53,
+        "triangles": 68648,
+        "particles": 2816,
+        "geometries": 53,
+        "textures": 5,
+        "width": 1920,
+        "height": 1000,
+        "dpr": 1,
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "resource": [
+          {
+            "name": "/mural/christmas/garland-a8f11e1479fa745e.webp",
+            "transferred": 149426,
+            "bytes": 149126
+          },
+          {
+            "name": "/mural/christmas/manifest.json",
+            "transferred": 1107,
+            "bytes": 807
+          },
+          {
+            "name": "/mural/christmas/tree-420d352881e0494b.webp",
+            "transferred": 85808,
+            "bytes": 85508
+          },
+          {
+            "name": "/mural/christmas/high-75321b5ff1f4b0d1.glb",
+            "transferred": 1335710,
+            "bytes": 1335410
+          },
+          {
+            "name": "/mural/christmas/attachments-16338a4e9a7d6ad1.json",
+            "transferred": 10981,
+            "bytes": 10681
+          },
+          {
+            "name": "/mural/christmas/sprig-f4ce4f4cb7c1dd05.webp",
+            "transferred": 43414,
+            "bytes": 43114
+          }
+        ]
+      }
+    ],
+    "totalRunMs": 15687,
+    "consoleErrors": [],
+    "requestCount": 27
+  },
+  "v31UltraParado": {
+    "chrome": "158.0.8127.36",
+    "viewport": {
+      "width": 1920,
+      "height": 1000
+    },
+    "baseline": {
+      "fps": 23.119382712461665,
+      "frameTime": 43.25375000003725,
+      "p95": 16.700000000000273,
+      "calls": 0,
+      "triangles": 0,
+      "particles": 0
+    },
+    "modes": [
+      {
+        "preset": "Ultra",
+        "ready": 7747.169798,
+        "fps": null,
+        "frameTime": null,
+        "p95": null,
+        "renderTime": 1.6000000014901161,
+        "calls": 53,
+        "triangles": 93780,
+        "particles": 5248,
+        "geometries": 60,
+        "textures": 10,
+        "width": 1920,
+        "height": 1000,
+        "dpr": 1,
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "resource": [
+          {
+            "name": "/mural/christmas/garland-a8f11e1479fa745e.webp",
+            "transferred": 149426,
+            "bytes": 149126
+          },
+          {
+            "name": "/mural/christmas/manifest.json",
+            "transferred": 1107,
+            "bytes": 807
+          },
+          {
+            "name": "/mural/christmas/tree-420d352881e0494b.webp",
+            "transferred": 85808,
+            "bytes": 85508
+          },
+          {
+            "name": "/mural/christmas/ultra-e1ff8af8da973db2.glb",
+            "transferred": 1984832,
+            "bytes": 1984532
+          },
+          {
+            "name": "/mural/christmas/attachments-16338a4e9a7d6ad1.json",
+            "transferred": 10981,
+            "bytes": 10681
+          },
+          {
+            "name": "/mural/christmas/sprig-f4ce4f4cb7c1dd05.webp",
+            "transferred": 43414,
+            "bytes": 43114
+          },
+          {
+            "name": "/mural/christmas/normal-b876f61c44d3557f.webp",
+            "transferred": 59884,
+            "bytes": 59584
+          },
+          {
+            "name": "/mural/christmas/ao-d7629201a2a79bf2.webp",
+            "transferred": 20704,
+            "bytes": 20404
+          },
+          {
+            "name": "/mural/christmas/studio-3049f30587ba8c9c.hdr",
+            "transferred": 19163,
+            "bytes": 18863
+          }
+        ]
+      }
+    ]
+  },
+  "v31ExtremeParado": {
+    "chrome": "158.0.8127.36",
+    "viewport": {
+      "width": 1920,
+      "height": 1000
+    },
+    "dpr": 1,
+    "baseline": {
+      "fps": 22.990487685700344,
+      "frameTime": 43.49625000003725,
+      "p95": 50,
+      "calls": 0,
+      "triangles": 0,
+      "particles": 0
+    },
+    "modes": [
+      {
+        "preset": "Extreme",
+        "ready": 6025.870129,
+        "fps": null,
+        "frameTime": null,
+        "p95": null,
+        "renderTime": 1.6000000014901161,
+        "calls": 53,
+        "triangles": 119736,
+        "particles": 8960,
+        "geometries": 60,
+        "textures": 10,
+        "width": 2112,
+        "height": 1100,
+        "dpr": 1.1,
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "resource": [
+          {
+            "name": "/mural/christmas/manifest.json",
+            "transferred": 1107,
+            "bytes": 807
+          },
+          {
+            "name": "/mural/christmas/garland-a8f11e1479fa745e.webp",
+            "transferred": 149426,
+            "bytes": 149126
+          },
+          {
+            "name": "/mural/christmas/tree-420d352881e0494b.webp",
+            "transferred": 85808,
+            "bytes": 85508
+          },
+          {
+            "name": "/mural/christmas/extreme-0de34869216d6cdb.glb",
+            "transferred": 2940616,
+            "bytes": 2940316
+          },
+          {
+            "name": "/mural/christmas/attachments-16338a4e9a7d6ad1.json",
+            "transferred": 10981,
+            "bytes": 10681
+          },
+          {
+            "name": "/mural/christmas/sprig-f4ce4f4cb7c1dd05.webp",
+            "transferred": 43414,
+            "bytes": 43114
+          },
+          {
+            "name": "/mural/christmas/normal-b876f61c44d3557f.webp",
+            "transferred": 59884,
+            "bytes": 59584
+          },
+          {
+            "name": "/mural/christmas/ao-d7629201a2a79bf2.webp",
+            "transferred": 20704,
+            "bytes": 20404
+          },
+          {
+            "name": "/mural/christmas/studio-3049f30587ba8c9c.hdr",
+            "transferred": 19163,
+            "bytes": 18863
+          }
+        ]
+      }
+    ],
+    "totalRunMs": 22933,
+    "consoleErrors": [],
+    "requestCount": 27
+  },
+  "v31MediumAnimado": {
+    "chrome": "158.0.8127.36",
+    "viewport": {
+      "width": 1920,
+      "height": 1000
+    },
+    "dpr": 1,
+    "baseline": {
+      "fps": 23.4130352073619,
+      "frameTime": 42.711249999981376,
+      "p95": 16.800000000000182,
+      "calls": 0,
+      "triangles": 0,
+      "particles": 0
+    },
+    "modes": [
+      {
+        "preset": "Medium",
+        "ready": 7674.983260999999,
+        "fps": 4.1140607193884895,
+        "frameTime": 220.50512820512822,
+        "p95": 183.30000000000018,
+        "renderTime": 1.9000000022351742,
+        "calls": 69,
+        "triangles": 98300,
+        "particles": 1536,
+        "geometries": 53,
+        "textures": 5,
+        "width": 1920,
+        "height": 1000,
+        "dpr": 1,
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "resource": [
+          {
+            "name": "/mural/christmas/garland-a8f11e1479fa745e.webp",
+            "transferred": 149426,
+            "bytes": 149126
+          },
+          {
+            "name": "/mural/christmas/manifest.json",
+            "transferred": 1107,
+            "bytes": 807
+          },
+          {
+            "name": "/mural/christmas/tree-420d352881e0494b.webp",
+            "transferred": 85808,
+            "bytes": 85508
+          },
+          {
+            "name": "/mural/christmas/medium-9d0f8eb6ca20de60.glb",
+            "transferred": 1031379,
+            "bytes": 1031079
+          },
+          {
+            "name": "/mural/christmas/attachments-16338a4e9a7d6ad1.json",
+            "transferred": 10981,
+            "bytes": 10681
+          },
+          {
+            "name": "/mural/christmas/sprig-f4ce4f4cb7c1dd05.webp",
+            "transferred": 43414,
+            "bytes": 43114
+          }
+        ]
+      }
+    ],
+    "totalRunMs": 28839,
+    "consoleErrors": [],
+    "requestCount": 27
+  },
+  "v31Regressao": {
+    "chrome": "158.0.8127.36",
+    "viewport": {
+      "width": 1920,
+      "height": 1000
+    },
+    "dpr": 1,
+    "modes": [],
+    "totalRunMs": 6922,
+    "consoleErrors": [],
+    "requestCount": 68
+  },
+  "v31Acessibilidade": {
+    "chrome": "158.0.8127.36",
+    "viewport": {
+      "width": 1920,
+      "height": 1000
+    },
+    "dpr": 1,
+    "modes": [],
+    "totalRunMs": 14300,
+    "consoleErrors": [],
+    "requestCount": 36
+  }
+}

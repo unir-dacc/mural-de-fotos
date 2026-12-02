@@ -145,6 +145,7 @@ async function measureStandard(page) {
 async function measureGraphics(page, scope) {
   const tracker = metrics(page, scope);
   await tracker.waitFor({ timeout: 90000 });
+  if (still) return JSON.parse(await tracker.getAttribute("data-performance"));
   await page.waitForTimeout(3200);
   const values = [];
   for (let i = 0; i < 3; i++) {
@@ -164,14 +165,20 @@ try {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ season: "off" }));
   }, preferenceKey);
   const start = Date.now();
-  await page.goto(home, { waitUntil: "domcontentloaded" });
+  if (process.env.MURAL_VERIFY_ROUTES === "1") {
+    assert.equal((await page.goto(origin + "/")).status(), 404);
+    assert.equal(await page.locator(".christmas-garland").count(), 0);
+    assert.equal((await page.goto(home + "/nao-existe")).status(), 404);
+    assert.equal(await page.locator(".christmas-garland").count(), 0);
+  }
+  assert.equal((await page.goto(home, { waitUntil: "domcontentloaded" })).status(), 200);
   await season(page, { ...decorated(), season: "off", monitor: false });
   assert.equal(await page.locator(".christmas-ambient").count(), 0);
   let baseline;
   const benchmark = [];
   if (compareV2) {
     baseline = await measureStandard(page);
-    await season(page, decorated());
+    await season(page, { ...decorated(), animate: !still });
     const sample = await measureGraphics(page, ".christmas-ambient");
     benchmark.push({ preset: "Medium", ...sample });
     await page.screenshot({ path: artwork("mural-v2"), style: screenshotStyle });
@@ -190,6 +197,13 @@ try {
       const fallback = preset === "Fallback" || preset === "Lite";
       await page.waitForFunction((expected) => document.querySelector("[data-christmas-mode]")?.dataset.christmasMode === expected,
         fallback ? preset.toLowerCase() : "webgl2", { timeout: 45000 });
+      if (process.env.MURAL_LEGACY_GARLAND === "1") {
+        console.log("Guirlandas na versão anterior, após carregar os assets:", await page.locator(".christmas-garland").count());
+      } else {
+        await page.locator("header.mural-header .christmas-garland").waitFor();
+        await page.waitForFunction(() => document.querySelector(".christmas-garland")?.naturalWidth > 0);
+        assert.equal(await page.locator(".christmas-garland").evaluate((img) => getComputedStyle(img).pointerEvents), "none");
+      }
       const ready = performance.now() - started;
       const sample = fallback ? await measureStandard(page) : await measureGraphics(page, ".christmas-ambient");
       const resource = await page.evaluate(() => performance.getEntriesByType("resource")
@@ -201,6 +215,13 @@ try {
         chrome: browser.version(), viewport, baseline, modes: benchmark,
       }, null, 2) + "\n");
       await page.screenshot({ path: artwork(preset.toLowerCase()), style: screenshotStyle });
+      if (preset === "Extreme" && process.env.MURAL_TREE_DETAIL === "1") {
+        await page.setViewportSize({ width: 2560, height: 1100 });
+        await page.waitForTimeout(700);
+        await page.screenshot({ path: artwork("arvore-detalhe"), clip: { x: 2048, y: 410, width: 512, height: 690 }, style: screenshotStyle });
+        await page.locator("header.mural-header").screenshot({ path: artwork("guirlanda-detalhe") });
+        await page.setViewportSize(viewport);
+      }
       if (preset === "Medium" && process.env.MURAL_TEST_CONTEXT === "1") {
         await page.locator(".christmas-ambient canvas").evaluate((canvas) => {
           const lose = canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
@@ -351,6 +372,16 @@ try {
     await fallbackPage.locator('[data-graphics-failure="webgl2"]').waitFor({ state: "attached" });
     await fallbackPage.locator(".christmas-tree-poster").waitFor();
     assert.equal(await fallbackPage.locator(".christmas-ambient canvas").count(), 0);
+    await fallbackPage.waitForFunction(() => document.querySelector(".christmas-garland")?.naturalWidth > 0);
+    if (process.env.MURAL_VERIFY_ROUTES === "1") {
+      await fallbackPage.route("**/christmas/manifest.json", (route) => route.fulfill({ status: 503 }));
+      await fallbackPage.reload();
+      await fallbackPage.waitForFunction(() => document.querySelector(".christmas-garland")?.naturalWidth > 0);
+      await fallbackPage.getByRole("button", { name: "Preferências da temporada" }).click();
+      await fallbackPage.getByLabel("Qualidade gráfica").waitFor();
+      await fallbackPage.keyboard.press("Escape");
+      console.log("Release embarcada e controles do cabeçalho verificados após erro no manifesto");
+    }
     await fallbackPage.screenshot({ path: artwork("sem-webgl2"), style: screenshotStyle });
     await fallbackPage.setViewportSize({ width: 2560, height: 1440 });
     await fallbackPage.locator(".christmas-tree-poster").screenshot({ path: artwork("arvore-e-presentes") });
