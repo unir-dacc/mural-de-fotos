@@ -1,109 +1,121 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import type { AssetManifest } from "@/lib/christmas/asset-manifest";
 import type { Graphics } from "@/lib/christmas/preferences";
-import { createGraphics, type HangingPhoto, type PerformanceSample } from "./graphics-engine";
+import { disposeTree, loadTree, type TreeAssets } from "./asset-loader";
+import { createGraphics, type GraphicsFailure, type PerformanceSample } from "./graphics-engine";
 
 type Props = {
-  cinema: boolean;
+  manifest: AssetManifest;
   graphics: Graphics;
+  wide: boolean;
   dark: boolean;
   motion: boolean;
   automatic: boolean;
   monitor: boolean;
-  paused?: boolean;
   preset: string;
-  photos: HangingPhoto[];
-  gift: number;
-  onGift: () => void;
-  onPhoto: (id: string) => void;
+  still: string;
+  loop: string;
+  Poster: ComponentType<{ still: string; loop?: string }>;
 };
 
-export default function GraphicsCanvas(props: Props) {
-  // Recreating the renderer also replaces the DOM canvas and its WebGL context.
-  const key = JSON.stringify([props.cinema, props.graphics, props.dark, props.motion, props.automatic]);
-  return <CanvasInstance key={key} {...props} />;
-}
-
-function CanvasInstance({ cinema, graphics, dark, motion, automatic, monitor, paused = false, preset, photos, gift, onGift, onPhoto }: Props) {
+export default function GraphicsCanvas({ manifest, graphics, wide, dark, motion, automatic, monitor, preset, still, loop, Poster }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof createGraphics> | null>(null);
-  const current = useRef({ photos, monitor, paused, onGift, onPhoto, gift });
-  const [unavailable, setUnavailable] = useState(false);
+  const [failure, setFailure] = useState<GraphicsFailure | "asset" | "software" | "slow" | null>(null);
+  const [ready, setReady] = useState(false);
   const [sample, setSample] = useState<PerformanceSample | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const initial = useRef({ cinema, graphics, dark, motion, automatic });
+  const monitored = useRef(monitor);
+  const initial = useRef({ manifest, graphics, wide, dark, motion, automatic });
+  useEffect(() => {
+    monitored.current = monitor;
+    engine.current?.setMonitor(monitor ? setSample : undefined);
+  }, [monitor]);
 
   useEffect(() => {
-    current.current = { photos, monitor, paused, onGift, onPhoto, gift };
-  }, [photos, monitor, paused, onGift, onPhoto, gift]);
+    const { manifest, graphics, wide, dark, motion, automatic } = initial.current;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const element = canvas.current;
+    let context: WebGL2RenderingContext | null = null;
+    let retry: number | undefined;
 
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      if (!canvas.current) return;
-      try {
-        const newEngine = createGraphics(canvas.current, {
-          ...initial.current,
-          onGift: () => current.current.onGift(),
-          onPhoto: (id) => current.current.onPhoto(id),
-          onUnavailable: () => setUnavailable(true),
-        });
-        engine.current = newEngine;
-        newEngine.setPaused(current.current.paused);
-        newEngine.setPhotos(current.current.photos);
-        newEngine.setMonitor(current.current.monitor ? setSample : undefined);
-        if (current.current.gift >= 0) newEngine.setGift(current.current.gift);
-      } catch {
-        canvas.current?.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
-        setUnavailable(true);
+    function unavailable(reason: GraphicsFailure | "asset" | "software" | "slow") {
+      if (signal.aborted) return;
+      if (engine.current) {
+        const previous = engine.current;
+        engine.current = null;
+        // Shader errors can be emitted inside renderer.render().
+        queueMicrotask(() => previous.dispose());
+      } else {
+        context?.getExtension("WEBGL_lose_context")?.loseContext();
       }
-    });
+      setFailure(reason);
+      setReady(false);
+      if (reason === "context" && attempt === 0) retry = window.setTimeout(() => {
+        setFailure(null);
+        setAttempt(1);
+      }, 1800);
+    }
+
+    async function run() {
+      if (!element || signal.aborted) return;
+      try {
+        context = element.getContext("webgl2", { alpha: true, antialias: graphics.detail > 2 });
+        if (!context) return unavailable("webgl2");
+        const debug = context.getExtension("WEBGL_debug_renderer_info");
+        const renderer = debug && String(context.getParameter(debug.UNMASKED_RENDERER_WEBGL));
+        if (automatic && renderer && /swiftshader|llvmpipe|software rasterizer/i.test(renderer)) return unavailable("software");
+      } catch {
+        return unavailable("renderer");
+      }
+      let tree: TreeAssets | undefined;
+      try {
+        const level = ["medium", "medium", "medium", "high", "ultra", "extreme"][Math.round(graphics.detail)];
+        tree = wide ? await loadTree(manifest, level, graphics.detail, signal) : undefined;
+        signal.throwIfAborted();
+      } catch {
+        if (tree) disposeTree(tree);
+        return unavailable("asset");
+      }
+
+      try {
+        engine.current = createGraphics(element, {
+          context, tree, graphics, dark, motion, automatic,
+          onReady: () => setReady(true),
+          onUnavailable: unavailable,
+          onSlow: () => unavailable("slow"),
+        });
+        engine.current.setMonitor(monitored.current ? setSample : undefined);
+      } catch {
+        if (tree) disposeTree(tree);
+        unavailable("renderer");
+      }
+    }
+    const frame = requestAnimationFrame(() => void run());
     return () => {
+      controller.abort();
       cancelAnimationFrame(frame);
-      engine.current?.dispose();
+      if (retry) clearTimeout(retry);
+      if (engine.current) engine.current.dispose();
+      else if (context && !context.isContextLost()) context.getExtension("WEBGL_lose_context")?.loseContext();
       engine.current = null;
     };
   }, [attempt]);
 
-  useEffect(() => { engine.current?.setPhotos(photos); }, [photos]);
-  useEffect(() => { engine.current?.setPaused(paused); }, [paused]);
-  useEffect(() => { engine.current?.setMonitor(monitor ? setSample : undefined); }, [monitor]);
-  useEffect(() => { engine.current?.setGift(gift); }, [gift]);
-
-  if (unavailable) {
-    if (!cinema) return null;
-    return (
-      <div role="status" className="christmas-panel absolute inset-x-4 top-1/2 mx-auto max-w-sm p-5 text-center">
-        <p>WebGL2 indisponível. Você pode voltar ao mural e continuar navegando.</p>
-        <button type="button" className="mt-3 underline underline-offset-4" onClick={() => {
-          setSample(null);
-          setUnavailable(false);
-          setAttempt((value) => value + 1);
-        }}>Tentar renderizar novamente</button>
-      </div>
-    );
-  }
+  const lite = motion && (failure === "software" || failure === "slow");
   return (
-    <>
-      <canvas ref={canvas} aria-hidden="true" data-christmas-canvas={cinema ? "cinematic" : "ambient"} />
-      {monitor && sample && (
-        <output
-          aria-live="off"
-          aria-label="Métricas gráficas"
-          className="christmas-meter"
-          data-testid="christmas-performance"
-          data-performance={JSON.stringify({ ...sample, preset })}
-        >
-          {[
-            sample.fps ? `${sample.fps.toFixed(1)} FPS · ${sample.frameTime.toFixed(1)} ms/quadro · p95 ${sample.p95.toFixed(1)} ms` : "Quadro estático",
-            `Render CPU ${sample.renderTime.toFixed(1)} ms · ${sample.calls.toLocaleString("pt-BR")} draw calls`,
-            `${sample.triangles.toLocaleString("pt-BR")} triângulos · ${sample.particles.toLocaleString("pt-BR")} partículas`,
-            `${sample.geometries} geometrias · ${sample.textures} texturas`,
-            `${sample.width} × ${sample.height} · DPR ${sample.dpr.toFixed(2)} · ${preset}`,
-            sample.renderer,
-          ].join("\n")}
+    <div data-christmas-mode={failure ? (lite ? "lite" : "fallback") : ready ? "webgl2" : "loading"} data-graphics-failure={failure ?? undefined}
+      className={lite ? "christmas-flurries" : undefined}>
+      {!ready && wide && <Poster still={still} loop={lite ? loop : undefined} />}
+      {!failure && <canvas key={attempt} ref={canvas} />}
+      {monitor && ready && sample && (
+        <output className="christmas-meter" data-performance={JSON.stringify({ ...sample, preset })}>
+          {`${preset} · ${sample.fps.toFixed(1)} FPS · p95 ${sample.p95.toFixed(1)} ms\n${sample.calls} draw calls · ${sample.triangles} triângulos\n${sample.width} × ${sample.height} · DPR ${sample.dpr.toFixed(2)}\n${sample.renderer}`}
         </output>
       )}
-    </>
+    </div>
   );
 }

@@ -1,3 +1,4 @@
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CubicBezierCurve3, CylinderGeometry,
   DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Mesh, MeshBasicMaterial,
@@ -7,7 +8,7 @@ import {
 import { advancePendulum, bendBranch, pointerFalloff, seededRandom } from "@/lib/christmas/physics";
 import type { Attachment, BendUniforms } from "./vegetation";
 
-export function surfaceTexture(size: number, seed: number, type: "paper" | "wood" | "ribbon") {
+export function surfaceTexture(size: number, seed: number, type: "paper" | "ribbon") {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = Math.round(size);
   const ctx = canvas.getContext("2d")!;
@@ -16,9 +17,7 @@ export function surfaceTexture(size: number, seed: number, type: "paper" | "wood
   const n = canvas.width;
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
-      const grain = type === "wood"
-        ? Math.sin(y * .68 + 3 * Math.sin(x / n * 6.283) + Math.cos(y * .09)) * .11 + Math.sin(y * .19) * .10
-        : Math.cos(x * 2.5) * .055 + Math.sin(y * 1.7) * .04;
+      const grain = Math.cos(x * 2.5) * .055 + Math.sin(y * 1.7) * .04;
       const sample = (type === "ribbon" ? .91 : .86) + grain - random() * .11;
       const i = (y * n + x) * 4;
       image.data[i] = image.data[i + 1] = image.data[i + 2] = Math.round(sample * 255);
@@ -129,7 +128,7 @@ export function createTreeDecor(points: Attachment[], detail: number, reflection
   return { root, update };
 }
 
-export function createLights(anchors: Attachment[], size: number, glow: CanvasTexture, stand: boolean) {
+export function createLights(anchors: Attachment[], size: number, glow: CanvasTexture, stand: boolean, bloom = .35) {
   const group = new Group();
   const key = new Color();
   const bulb = new InstancedMesh(new SphereGeometry(size, 10, 6), new MeshBasicMaterial({ toneMapped: false }), anchors.length);
@@ -140,7 +139,7 @@ export function createLights(anchors: Attachment[], size: number, glow: CanvasTe
   const geometry = new BufferGeometry().setAttribute("position", positions).setAttribute("lightPower", intensities);
   const glowMaterial = new ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { lampGlow: { value: glow }, glowSize: { value: stand ? 62 : 55 } },
+    uniforms: { lampGlow: { value: glow }, glowSize: { value: (stand ? 40 : 32) * (1 + bloom) }, glowOpacity: { value: bloom * .56 } },
     vertexShader: `
       uniform float glowSize;
       attribute float lightPower;
@@ -153,10 +152,11 @@ export function createLights(anchors: Attachment[], size: number, glow: CanvasTe
       }`,
     fragmentShader: `
       uniform sampler2D lampGlow;
+      uniform float glowOpacity;
       varying float intensity;
       void main() {
         float alpha = texture2D(lampGlow, gl_PointCoord).a;
-        gl_FragColor = vec4(1., .58, .22, alpha * intensity * .55);
+        gl_FragColor = vec4(1., .58, .22, alpha * intensity * glowOpacity);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -213,25 +213,20 @@ export function createGifts(textureSize: number, reflections: number) {
     { xyz: [.93, .2, .38], size: [.72, .43, .54], angle: -.37, color: "#1a503a" },
     { xyz: [.56, .25, 1.03], size: [.47, .52, .49], angle: .20, color: "#ae6644" },
   ];
-  const contacts: Mesh[] = [];
-  const lids: Group[] = [];
-  const bows: Group[] = [];
   designs.forEach(({ xyz, size, angle, color }) => {
     const [w, h, d] = size;
     const body = new Group();
     body.position.set(xyz[0], xyz[1], xyz[2]);
     body.rotation.y = angle;
     const wrap = new MeshPhysicalMaterial({ color, roughness: .54, map: paper, bumpMap: paper, bumpScale: .018, clearcoat: .16, envMapIntensity: reflections });
-    const box = new Mesh(new BoxGeometry(w, h, d), wrap);
+    const box = new Mesh(new RoundedBoxGeometry(w, h, d, 2, .026), wrap);
     box.castShadow = box.receiveShadow = true;
-    contacts.push(box);
     body.add(box);
     const lid = new Group();
     lid.position.set(0, h / 2, -d / 2);
-    const cover = new Mesh(new BoxGeometry(w + .045, .075, d + .045), wrap);
+    const cover = new Mesh(new RoundedBoxGeometry(w + .045, .075, d + .045, 2, .013), wrap);
     cover.castShadow = true;
     cover.position.z = d / 2;
-    contacts.push(cover);
     lid.add(cover);
     const across = new Mesh(new BoxGeometry(w + .048, .078, .068), ribbon);
     const down = new Mesh(new BoxGeometry(.069, .079, d + .048), ribbon);
@@ -244,24 +239,6 @@ export function createGifts(textureSize: number, reflections: number) {
     lid.add(bow);
     body.add(lid);
     boxes.add(body);
-    lids.push(lid);
-    bows.push(bow);
   });
-  return { boxes, lids, bows, contacts };
-}
-
-export function createHeaderDecor(aspect: number, reflections: number) {
-  const group = new Group();
-  const cloth = new MeshPhysicalMaterial({ color: "#8e2433", roughness: .54, sheen: 1, sheenColor: new Color("#e6a0a9"), envMapIntensity: reflections });
-  const champagne = new MeshPhysicalMaterial({ color: "#bd9556", metalness: .78, roughness: .25, envMapIntensity: reflections });
-  const knots = [-.39, -.16, .16, .39].map((fraction) => {
-    const knot = ribbonBow(.096, cloth);
-    knot.position.set(fraction * aspect, -.053, .075);
-    group.add(knot);
-    const sphere = new Mesh(new SphereGeometry(.017, 12, 8), champagne);
-    sphere.position.set(knot.position.x + .074, -.07, .032);
-    group.add(sphere);
-    return { knot, sphere };
-  });
-  return { group, knots };
+  return boxes;
 }

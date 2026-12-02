@@ -6,11 +6,8 @@ import { defaults, effectiveGraphics, isChristmas, preferenceKey, readPreference
 type SeasonalState = {
   preferences: Preferences;
   active: boolean;
-  cinema: boolean;
   motion: boolean;
   graphics: Graphics;
-  openCinema: () => void;
-  closeCinema: () => void;
   update: (patch: Partial<Preferences>) => void;
 };
 
@@ -18,7 +15,6 @@ const SeasonalContext = createContext<SeasonalState | null>(null);
 
 export function SeasonalProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState(defaults);
-  const [cinema, setCinema] = useState(false);
   const [ready, setReady] = useState(false);
   const [reduced, setReduced] = useState(true);
   const [compact, setCompact] = useState(false);
@@ -79,11 +75,8 @@ export function SeasonalProvider({ children }: { children: ReactNode }) {
 
   return (
     <SeasonalContext.Provider value={{
-      active, cinema: active && cinema, preferences, motion, graphics,
-      openCinema: () => setCinema(true),
-      closeCinema: () => setCinema(false),
+      active, preferences, motion, graphics,
       update: (patch) => {
-        if (patch.season === "off") setCinema(false);
         setPreferences((current) => ({ ...current, ...patch }));
       },
     }}>

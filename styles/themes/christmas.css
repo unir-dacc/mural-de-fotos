@@ -38,107 +38,83 @@
   z-index: 1;
   overflow: hidden;
 }
-.christmas-ambient canvas { mask-image: linear-gradient(#000 0 14px, transparent 34px); }
+[data-season="christmas"] body {
+  background-image: radial-gradient(ellipse at 100% 94%, #b78b4616, transparent 35%), radial-gradient(ellipse at 0% 48%, #647f6220, transparent 30%);
+  background-attachment: fixed;
+}
+
+[data-season="christmas"] .mural-header {
+  background: linear-gradient(180deg, transparent, var(--background) 25px);
+}
+
+.christmas-garland {
+  position: absolute;
+  top: -5px;
+  left: -1%;
+  width: 102%;
+  height: clamp(23px, 2.8vw, 42px);
+  max-width: none;
+  object-fit: fill;
+  transform-origin: top center;
+}
+
+.christmas-garland-sway {
+  animation: christmas-sway 7s ease-in-out infinite alternate;
+}
+
+.christmas-tree-poster {
+  position: absolute;
+  right: 7px;
+  bottom: 3.5vh;
+  width: min(22rem, calc((100vw - 1536px) / 2 - 14px));
+  max-height: 78vh;
+  object-fit: contain;
+  object-position: bottom;
+}
+
+.christmas-ambient canvas {
+  display: none;
+}
 @media (min-width: 1680px) {
   .christmas-ambient canvas {
-    mask-image: linear-gradient(#000 0 14px, transparent 32px),
-      linear-gradient(90deg, #000 0, #000 calc((100% - 1560px) / 2 - 28px), transparent calc((100% - 1540px) / 2), transparent calc((100% + 1540px) / 2), #000 calc((100% + 1560px) / 2 + 28px));
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    mask-image: linear-gradient(90deg, #000 0, #000 calc((100% - 1536px) / 2 - 18px), transparent calc((100% - 1536px) / 2), transparent calc((100% + 1536px) / 2), #000 calc((100% + 1536px) / 2 + 18px));
   }
 }
-.christmas-ambient canvas, .christmas-stage canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.christmas-dialog {
-  position: fixed;
-  border: 0;
-  margin: 0;
-  max-width: none;
-  max-height: none;
-  width: 100%;
-  height: 100dvh;
-  padding: 0;
-  inset: 0;
-  background: #081a14;
-  color: #faf7f0;
-  overflow: hidden;
-}
-.christmas-dialog::backdrop { background: #081a14; }
-.christmas-stage { position: absolute; inset: 0; }
-.christmas-stage-ui {
+
+.christmas-flurries::before {
   position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  pointer-events: none;
-  padding: clamp(1rem, 3vw, 3rem);
-  align-items: start;
-  justify-content: space-between;
+  content: "";
+  inset: 24px 0 0;
+  background: radial-gradient(circle at 11px 17px, #d4af73a6 1px, transparent 2px) 0 0 / 143px 131px;
+  mask-image: linear-gradient(90deg, #000, transparent 13% 87%, #000);
+  animation: christmas-flurry 12s linear infinite;
 }
-.christmas-stage-ui :is(button, a, summary, .christmas-panel) { pointer-events: auto; }
-.christmas-panel {
-  background: #0c241b;
-  color: #faf7f0;
-  border: 1px solid #d4af7370;
-  border-radius: .75rem;
-}
-.christmas-display-title {
-  font-family: Georgia, serif;
-  text-wrap: balance;
-  font-size: clamp(1.8rem, 4.4vw, 4.8rem);
-  line-height: .98;
-  max-width: 8ch;
-  text-shadow: 0 2px 12px #081a14;
-}
+
 .christmas-meter {
-  pointer-events: none;
   position: absolute;
-  bottom: .75rem;
+  bottom: 0.75rem;
   right: .75rem;
   padding: .65rem;
   background: #081a14;
-  border: 1px solid #d4af7370;
-  color: #faf7f0;
   border-radius: .5rem;
+  color: #faf7f0;
   font: .75rem/1.5 ui-monospace, monospace;
   white-space: pre-line;
-  max-width: min(28rem, calc(100% - 1.5rem));
-  overflow-wrap: anywhere;
 }
-.christmas-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .45rem;
-  padding: .55rem .8rem;
-  min-height: 2.6rem;
-  border: 1px solid #d4af737d;
-  border-radius: .5rem;
-  background: #0c241b;
-  color: #faf7f0;
-  font-weight: 500;
+
+@keyframes christmas-sway {
+  from { transform: translateY(-2px) rotate(-.14deg); }
+  to { transform: translateY(0) rotate(.14deg); }
 }
-.christmas-action:hover { background: #17392b; }
-.christmas-action:focus-visible, .christmas-panel :is(button, a, input, select, summary):focus-visible {
-  outline: 2px solid #efca85;
-  outline-offset: 3px;
+@keyframes christmas-flurry {
+  to { background-position: 143px 131px; }
 }
-[data-season="christmas"] .mural-header {
-  background: linear-gradient(180deg, transparent, var(--background) 30px);
-}
-@media (max-width: 640px) {
-  .christmas-meter {
-    top: 6.6rem;
-    bottom: auto;
-    max-width: calc(100% - 1.5rem);
-    font-size: .69rem;
-  }
-  .christmas-cinema-title .christmas-display-title {
-    max-width: none;
-    font-size: clamp(1.35rem, 6vw, 2.2rem);
-  }
-}
+
 @media (prefers-reduced-motion: no-preference) {
   [data-season="christmas"]:not([data-season-still]) .mural-photo-modal > div {
     animation: christmas-modal-in 220ms ease-out;

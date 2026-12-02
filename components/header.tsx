@@ -175,7 +175,7 @@ export default function Header() {
                 <ThemeToggle />
               </div>
 
-              <SeasonalControls mobile onOpenCinema={() => setMobileMenuOpen(false)} />
+              <SeasonalControls mobile />
 
               <Button variant="ghost" asChild className="justify-start w-full">
                 <Link href="/about">

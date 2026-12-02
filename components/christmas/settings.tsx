@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SlidersHorizontal, Sparkles } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
@@ -9,25 +9,11 @@ import {
 } from "@/lib/christmas/preferences";
 import { useSeason } from "./seasonal-provider";
 
-export function SeasonalControls({ mobile, onOpenCinema }: { mobile?: boolean; onOpenCinema?: () => void }) {
-  const { active, openCinema } = useSeason();
-  return (
-    <div className={mobile ? "flex flex-wrap items-center gap-2" : "flex items-center gap-1"}>
-      {active && (
-        <Button variant="ghost" size="sm" type="button" onClick={() => {
-          openCinema();
-          onOpenCinema?.();
-        }}>
-          <Sparkles className="size-4" aria-hidden="true" />
-          <span>Cinema</span>
-        </Button>
-      )}
-      <SeasonalSettings compact={!mobile} />
-    </div>
-  );
+export function SeasonalControls({ mobile }: { mobile?: boolean }) {
+  return <SeasonalSettings compact={!mobile} />;
 }
 
-export function SettingsForm({ onDone, cinema = false }: { onDone: () => void; cinema?: boolean }) {
+function SettingsForm({ onDone }: { onDone: () => void }) {
   const { preferences, update } = useSeason();
   const [draft, setDraft] = useState<Preferences>(preferences);
   const compact = typeof window !== "undefined" && matchMedia("(max-width: 900px), (pointer: coarse)").matches;
@@ -42,14 +28,14 @@ export function SettingsForm({ onDone, cinema = false }: { onDone: () => void; c
       onDone();
     }}>
       <div className="grid grid-cols-2 gap-3">
-        {!cinema && <label className="grid gap-1.5 text-sm font-medium">
+        <label className="grid gap-1.5 text-sm font-medium">
           Tema sazonal
           <select className="rounded-md border bg-background p-2 text-foreground" value={draft.season} onChange={(event) => change({ season: event.target.value as Season })}>
             <option value="auto">Automático em dezembro</option>
             <option value="on">Natal ativado</option>
             <option value="off">Natal desativado</option>
           </select>
-        </label>}
+        </label>
         <label className="grid gap-1.5 text-sm font-medium">
           Qualidade gráfica
           <select className="rounded-md border bg-background p-2 text-foreground" value={draft.preset} onChange={(event) => change({ preset: event.target.value as Preset, overrides: {} })}>
@@ -65,7 +51,7 @@ export function SettingsForm({ onDone, cinema = false }: { onDone: () => void; c
         <input type="checkbox" checked={draft.monitor} onChange={(event) => change({ monitor: event.target.checked })} />
         Exibir métricas gráficas
       </label>
-      <details>
+      {draft.preset !== "Fallback" && draft.preset !== "Lite" && <details>
         <summary className="cursor-pointer text-sm font-medium">Ajustes gráficos individuais</summary>
         <div className="mt-3 grid gap-x-5 gap-y-2.5 sm:grid-cols-2">
           {sliders.map(({ key, label, min, max, step }) => (
@@ -75,7 +61,7 @@ export function SettingsForm({ onDone, cinema = false }: { onDone: () => void; c
             </label>
           ))}
         </div>
-      </details>
+      </details>}
       <div className="flex justify-end gap-2">
         {Object.keys(draft.overrides).length > 0 &&
           <Button type="button" variant="outline" onClick={() => change({ overrides: {} })}>Restaurar preset</Button>}
