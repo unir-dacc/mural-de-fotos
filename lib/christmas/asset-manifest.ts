@@ -1,7 +1,9 @@
+export const basePath = "/mural";
+
 export type Asset = { path: string; sha256: string; bytes: number };
 export type AssetManifest = { schema: 1; assets: Record<string, Asset> };
 
-export const graphicsDirectory = "/mural/christmas";
+export const graphicsDirectory = `${basePath}/christmas`;
 
 export function parseManifest(value: unknown): AssetManifest {
   const manifest = value as Partial<AssetManifest> | null;

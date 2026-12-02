@@ -1,10 +1,14 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+import bundledManifest from "@/public/christmas/manifest.json";
+import { graphicsDirectory, parseManifest, type AssetManifest } from "@/lib/christmas/asset-manifest";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { defaults, effectiveGraphics, isChristmas, preferenceKey, readPreferences, type Graphics, type Preferences } from "@/lib/christmas/preferences";
 
 type SeasonalState = {
   preferences: Preferences;
+  manifest: AssetManifest;
   active: boolean;
   motion: boolean;
   graphics: Graphics;
@@ -14,6 +18,8 @@ type SeasonalState = {
 const SeasonalContext = createContext<SeasonalState | null>(null);
 
 export function SeasonalProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const [manifest, setManifest] = useState(() => parseManifest(bundledManifest));
   const [preferences, setPreferences] = useState(defaults);
   const [ready, setReady] = useState(false);
   const [reduced, setReduced] = useState(true);
@@ -51,6 +57,22 @@ export function SeasonalProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const active = !!now && isChristmas(preferences.season, now);
+  useEffect(() => {
+    if (!active || pathname !== "/") return;
+    const controller = new AbortController();
+    fetch(`${graphicsDirectory}/manifest.json`, { cache: "no-cache", signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Missing Christmas release");
+        return response.json();
+      })
+      .then(parseManifest)
+      .then(setManifest)
+      .catch(() => {
+        // Keep the release shipped with this build when revalidation fails.
+      });
+    return () => controller.abort();
+  }, [active, pathname]);
+
   const motion = ready && preferences.animate && !reduced;
   const graphics: Graphics = effectiveGraphics(preferences, compact);
 
@@ -75,7 +97,7 @@ export function SeasonalProvider({ children }: { children: ReactNode }) {
 
   return (
     <SeasonalContext.Provider value={{
-      active, preferences, motion, graphics,
+      active, preferences, motion, graphics, manifest,
       update: (patch) => {
         setPreferences((current) => ({ ...current, ...patch }));
       },

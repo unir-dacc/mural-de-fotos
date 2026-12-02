@@ -51,13 +51,13 @@
 
 .christmas-garland {
   position: absolute;
-  top: -13px;
+  top: -10px;
   left: 0;
   width: 100%;
-  height: clamp(38px, 3vw, 61px);
+  height: clamp(35px, 3.7vw, 72px);
   pointer-events: none;
-  opacity: .86;
-  mask-image: linear-gradient(#000 57%, transparent 94%);
+  opacity: .96;
+  mask-image: linear-gradient(#000 65%, transparent 98%);
   max-width: none;
   object-fit: fill;
   transform-origin: top center;

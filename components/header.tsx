@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { ChristmasGarland } from "@/components/christmas/christmas-garland";
 import { SeasonalControls } from "@/components/christmas/settings";
 import {
   DropdownMenu,
@@ -55,6 +56,7 @@ export default function Header() {
 
   return (
     <header className="mural-header border-b sticky top-0 bg-background z-50">
+      <ChristmasGarland />
       <div className="container mx-auto px-4 py-3 flex justify-between items-center">
         <Link href="/" className="text-xl font-bold">
           Mural UNIR
