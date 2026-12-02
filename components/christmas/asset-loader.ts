@@ -1,4 +1,4 @@
-import { DataTexture, EquirectangularReflectionMapping, Mesh, RepeatWrapping, Texture, Vector3, type Group } from "three";
+import { DataTexture, EquirectangularReflectionMapping, Mesh, RepeatWrapping, SRGBColorSpace, Texture, Vector3, type Group } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -13,6 +13,7 @@ export type TreeAssets = {
   normal?: Texture;
   occlusion?: Texture;
   environment?: DataTexture;
+  sprig?: Texture;
 };
 
 async function request(url: string, signal: AbortSignal) {
@@ -22,7 +23,7 @@ async function request(url: string, signal: AbortSignal) {
 }
 
 function attachments(rows: unknown): Attachment[] {
-  if (!Array.isArray(rows) || rows.length > 200) throw new Error("Invalid attachment list");
+  if (!Array.isArray(rows) || rows.length > 256) throw new Error("Invalid attachment list");
   return rows.map((row) => {
     if (!Array.isArray(row) || row.length !== 7 || !row.every(Number.isFinite)) throw new Error("Invalid attachment");
     return { position: new Vector3(row[0], row[1], row[2]), root: new Vector3(row[3], row[4], row[5]), phase: row[6] };
@@ -50,6 +51,7 @@ export function disposeTree(tree: TreeAssets) {
   tree.normal?.dispose();
   tree.occlusion?.dispose();
   tree.environment?.dispose();
+  tree.sprig?.dispose();
 }
 
 export async function loadTree(manifest: AssetManifest, level: string, detail: number, signal: AbortSignal): Promise<TreeAssets> {
@@ -75,6 +77,11 @@ export async function loadTree(manifest: AssetManifest, level: string, detail: n
       meshes++;
     });
     if (!meshes) throw new Error("Empty tree");
+    if (model.getObjectByName("Needle_cards")) {
+      result.sprig = await texture(assetUrl(manifest, "sprig.webp"), signal);
+      result.sprig.colorSpace = SRGBColorSpace;
+      result.sprig.flipY = false;
+    }
     if (detail >= 4) {
       result.normal = await texture(assetUrl(manifest, "normal.webp"), signal);
       result.occlusion = await texture(assetUrl(manifest, "ao.webp"), signal);

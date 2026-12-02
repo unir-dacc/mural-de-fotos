@@ -126,7 +126,7 @@ def models(path, log):
 
 def still(path,log):
     render("still",path,log,samples=args.samples,resolution=args.resolution)
-    for name in ("tree","garland"):
+    for name in ("tree","garland","sprig"):
         webp(path,log,f"{name}.png",f"{name}.webp")
 
 

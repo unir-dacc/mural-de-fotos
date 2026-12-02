@@ -75,6 +75,7 @@ class Geometry:
         self.roots = []
         self.phases = []
         self.colors = []
+        self.uvs = []
 
     def shape(self, vertices, faces, root, phase, color):
         offset = len(self.vertices)
@@ -100,6 +101,14 @@ class Geometry:
         center = point.lerp(end, .45)
         self.shape([point, center + flank, end, center - flank], [(0, 1, 2), (0, 2, 3)], root, phase, color)
 
+    def card(self, base, tip, side, half_width, root, phase, color):
+        offset = len(self.vertices)
+        positions = [base-side*half_width, tip-side*half_width,
+                     tip+side*half_width, base+side*half_width]
+        self.shape(positions, [(0,1,2,3)], root, phase, color)
+        self.uvs.extend([(0,0),(1,0),(1,1),(0,1)])
+        assert len(self.uvs) == offset + 4
+
     def object(self, name, roughness, bark_uv=False):
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(self.vertices, [], self.faces)
@@ -109,6 +118,10 @@ class Geometry:
             for loop in mesh.loops:
                 x,y,z = self.vertices[loop.vertex_index]
                 uv.data[loop.index].uv = (math.atan2(y,x)/math.tau+.5, z)
+        if self.uvs:
+            uv = mesh.uv_layers.new(name="Branchlet atlas")
+            for loop in mesh.loops:
+                uv.data[loop.index].uv = self.uvs[loop.vertex_index]
         color = mesh.color_attributes.new(name="Canopy", type="FLOAT_COLOR", domain="POINT")
         color.data.foreach_set("color", [v for rgba in self.colors for v in rgba])
         mesh.attributes.new("_BRANCHROOT", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", [v for xyz in self.roots for v in xyz])
@@ -125,9 +138,9 @@ class Geometry:
 
 
 def pine(density):
-    wood, green = Geometry(), Geometry()
+    wood, green, cards = Geometry(), Geometry(), Geometry()
     rng = random.Random(options.seed)
-    bark = (.12, .051, .025)
+    bark = (.060, .037, .021)
     origin = Vector((0, 0, 0))
     anchors = []
     lights = []
@@ -138,35 +151,49 @@ def pine(density):
         start = Vector((.028*math.sin(h*2), .022*math.cos(h), h))
         end = Vector((.028*math.sin((h+.264)*2), .022*math.cos(h+.264), h+.264))
         wood.tube(start, end, .105*(1-n/16), .105*(1-(n+1)/16), 9, origin, 0, bark)
-    for tier in range(15):
-        t = tier / 15
-        y = .36 + 3.42*t
-        count = 7 - tier // 5
+    for tier in range(17):
+        t = tier / 17
+        y = .38 + 3.43*t
+        count = 7 - tier // 6
         for index in range(count):
             angle = index*math.tau/count + tier*2.399963 + rng.uniform(-.29, .29)
             forward = Vector((math.cos(angle), math.sin(angle), 0))
             side = Vector((-forward.y, forward.x, 0))
-            root = Vector((.025*math.sin(y*2), 0, y + rng.uniform(-.13, .13)))
-            reach = (1.51*(1-t)**.88+.035)*rng.uniform(.78, 1.13)
+            root = Vector((.025*math.sin(y*2), 0, y + rng.uniform(-.086, .088)))
+            reach = (1.48*(1-t)**.77+.04)*rng.uniform(.78, 1.13)
             phase = rng.uniform(0, math.tau)
             middle = root + forward * reach * .51 + Vector((0, 0, -.09*reach))
             tip = root + forward * reach + Vector((0, 0, .16*reach))
-            wood.tube(root, middle, .038*(1-t)+.006, .012, 6, root, phase, bark)
-            wood.tube(middle, tip, .012, .002, 5, root, phase, bark)
+            wood.tube(root, middle, .028*(1-t)+.005, .010, 6, root, phase, bark)
+            wood.tube(middle, tip, .010, .002, 5, root, phase, bark)
             if (tier + index) % 2 == 0:
                 p = middle.lerp(tip, .66)
                 anchors.append([*export_coordinates(p), *export_coordinates(root), phase])
             lights.append([*export_coordinates(tip), *export_coordinates(root), phase])
+            inner = middle.lerp(tip, .34) - side * reach * .21
+            lights.append([*export_coordinates(inner), *export_coordinates(root), phase+.8])
             for spray in range(7):
                 u = .17 + .115*spray
                 start = root.lerp(middle, u*2) if u < .5 else middle.lerp(tip, (u-.5)*2)
                 spread = (.58 - u*.49)*reach + .055
                 for sign in (-1, 1):
                     end = start + forward * (.24*reach + spread*.15) + side*(sign*spread) + Vector((0, 0, spread*.43))
-                    wood.tube(start, end, .005, .001, 3, root, phase, bark)
-                    for twig in range(3):
-                        a = start.lerp(end, .26+twig*.26)
-                        b = a.lerp(end, .64) + side*(-sign*.21*spread) + Vector((0,0,.05))
+                    wood.tube(start, end, .0037, .001, 3, root, phase, bark)
+                    if density < 24 and spray >= 1:
+                        direction = (end-start).normalized()
+                        lateral = direction.cross(Vector((0,0,1))).normalized()
+                        stem = start.lerp(end,.12)
+                        tail = end + direction*(.07 + spread*.16)
+                        # Tilt paired alpha-tested sprigs across the branchlet to fill its core.
+                        width = .064 + spread*.22
+                        tint = (.70+.20*u, .78+.14*u, .71+.18*u)
+                        cards.card(stem,tail,lateral,width,root,phase,tint)
+                        if density >= 5 or spray % 2 == 0:
+                            cards.card(stem,tail,(lateral*.63+Vector((0,0,.77))).normalized(),
+                                       width*.91,root,phase,tint)
+                    for twig in range(4 if density >= 24 else 3):
+                        a = start.lerp(end, .19+twig*.215)
+                        b = a.lerp(end, .64) + side*(-sign*.21*spread) + Vector((0,0,.077))
                         # Separate seed per twig so LODs retain the same main silhouette and attachments.
                         needles = random.Random(options.seed + tier*92131 + index*1447 + spray*73 + twig*13 + sign)
                         axis = (b-a).normalized()
@@ -175,8 +202,10 @@ def pine(density):
                             base = a.lerp(b, factor)
                             facing = (axis + side*(needles.uniform(-1.4,1.4)) + Vector((0,0,needles.uniform(-.62,.98)))).normalized()
                             exposure = (.39+.54*u)*needles.uniform(.70,1.25)
-                            green.needle(base, facing, axis, needles.uniform(.068,.138)*(1-factor*.36), needle_width, root, phase,
-                                         (.034*exposure, .153*exposure, .067*exposure))
+                            green.needle(base, facing, axis, needles.uniform(.087,.159)*(1-factor*.36), needle_width, root, phase,
+                                         (.043*exposure, .185*exposure, .082*exposure))
+    if cards.vertices:
+        cards.object("Needle_cards",.84)
     return wood.object("Bark", .91, bark_uv=True), green.object("Fir shoots", .77), anchors, lights
 
 
@@ -193,8 +222,8 @@ def camera_and_lights(scene, target, location, scale, width, height):
     scene.render.resolution_y = height
     scene.render.resolution_percentage = 100
     for point, power, color, size in [
-        ((-3,-4,6), 650, (1,.79,.58), 4.5),
-        ((2,1,4), 850, (.69,.83,1), 3),
+        ((-3,-4,6), 790, (1,.67,.38), 4.5),
+        ((2,1,4), 950, (.79,.91,1), 4),
         ((4,-3,2), 160, (1,.62,.36), 3.2),
     ]:
         light = bpy.data.objects.new("Softbox", bpy.data.lights.new("Softbox","AREA"))
@@ -299,17 +328,17 @@ if options.part in ("all","still"):
     rng = random.Random(options.seed+232)
     wood, green = Geometry(), Geometry()
     zero = Vector()
-    for i in range(57):
-        x = (i-28)*.158
-        center = Vector((x,rng.uniform(-.08,.06), -.12*math.cos(i*.24)))
-        direction = Vector((rng.choice([-1,1])*rng.uniform(.22,.58), rng.uniform(-.24,.17), rng.uniform(-.22,.16)))
+    for i in range(101):
+        x = (i % 51 - 25)*.18 + rng.uniform(-.08,.08)
+        center = Vector((x,rng.uniform(-.11,.09), -.16*math.cos(x*1.71)-.16*(i//51)+rng.uniform(-.05,.06)))
+        direction = Vector((rng.choice([-1,1])*rng.uniform(.22,.58), rng.uniform(-.24,.17), rng.uniform(-.28,.21)))
         wood.tube(center,center+direction,.015,.003,5,zero,0,(.096,.043,.017))
-        for j in range(140):
+        for j in range(126):
             t = rng.random()
             p = center + direction*t
             facing = Vector((direction.x*.36,rng.uniform(-.3,.27),rng.uniform(-.28,.22))).normalized()
             c = rng.uniform(.48,1.16)*(.55+.44*t)
-            green.needle(p,facing,direction.normalized(),rng.uniform(.064,.19),.008,zero,0,(.027*c,.125*c,.061*c))
+            green.needle(p,facing,direction.normalized(),rng.uniform(.064,.19),.008,zero,0,(.038*c,.147*c,.065*c))
     wood.object("Woven stems",.85)
     green.object("Layered fir sprigs",.8)
     berries = material("Winter berries",(.33,.012,.028),.28,0,.54)
@@ -339,6 +368,24 @@ if options.part in ("all","still"):
         sphere("Satin bauble",(center-.21,-.12,-.27),(.075,)*3,brass)
     camera_and_lights(scene,(0,0,0),(0,-14,1.1),9.75, min(2048, pixels*3), max(72, pixels//3))
     render(scene,"garland.png")
+
+    scene = fresh_scene()
+    rng = random.Random(options.seed + 177)
+    sprig = Geometry()
+    zero = Vector()
+    # Horizontal atlas: UV (0,.5) is the branchlet socket and (1,.5) its tip.
+    for i in range(290):
+        t = (i+rng.random())/290
+        sign = (-1,1)[i%2]
+        base = Vector((-.38+.76*t, rng.uniform(-.021,.021), rng.uniform(-.008,.008)))
+        axis = Vector((1,0,0))
+        facing = Vector((.48, sign*rng.uniform(.6,1.0), rng.uniform(.05,.38))).normalized()
+        tint = rng.uniform(.64,1.18)
+        sprig.needle(base,facing,axis,rng.uniform(.08,.26)*(1-t*.64),.0064,zero,0,
+                     (.044*tint,.176*tint,.075*tint))
+    sprig.object("Needle atlas",.81)
+    camera_and_lights(scene,(.025,0,0),(.025,0,4),1.00, min(512,pixels), min(256,pixels//2))
+    render(scene,"sprig.png")
 
 if options.part in ("all", "bake"):
     scene = fresh_scene()

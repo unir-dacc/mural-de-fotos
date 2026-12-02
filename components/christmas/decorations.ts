@@ -1,9 +1,10 @@
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CubicBezierCurve3, CylinderGeometry,
-  DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Mesh, MeshBasicMaterial,
+  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CubicBezierCurve3, CylinderGeometry,
+  DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Mesh, MeshBasicMaterial,
   MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Points, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Shape,
-  SphereGeometry, TorusGeometry, TubeGeometry, Vector3,
+  SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3,
 } from "three";
 import { advancePendulum, bendBranch, pointerFalloff, seededRandom } from "@/lib/christmas/physics";
 import type { Attachment, BendUniforms } from "./vegetation";
@@ -61,18 +62,88 @@ function starGeometry(radius: number, depth: number) {
   return star;
 }
 
+function crownStar(reflections: number) {
+  const star = new Group();
+  const radius = .235;
+  const bronze = new MeshPhysicalMaterial({
+    color: "#bd7b25", metalness: .68, roughness: .29,
+    emissive: "#cf7a25", emissiveIntensity: .19, envMapIntensity: reflections,
+  });
+  star.add(new Mesh(starGeometry(radius, .055), bronze));
+  const points = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 10; i++) {
+      points.push(0, 0, side * .106);
+      for (const corner of [i, (i+1)%10]) {
+        const angle = Math.PI * .5 + corner * Math.PI / 5;
+        const size = radius * (corner % 2 === 0 ? .95 : .42);
+        points.push(Math.cos(angle)*size, Math.sin(angle)*size, side*.035);
+      }
+    }
+  }
+  const geometry = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(points), 3));
+  geometry.computeVertexNormals();
+  const gold = new MeshPhysicalMaterial({
+    color: "#efb955", metalness: .77, roughness: .23, side: DoubleSide,
+    emissive: "#fbb25d", emissiveIntensity: .11, envMapIntensity: reflections,
+  });
+  star.add(new Mesh(geometry, gold));
+  const rim = new Mesh(new TorusGeometry(.050, .0045, 5, 22), bronze);
+  rim.position.z = .108;
+  star.add(rim);
+  const stud = new Mesh(new SphereGeometry(.022, 10, 7), gold);
+  stud.position.z = .112;
+  star.add(stud);
+  return star;
+}
+
+function bellGeometry() {
+  return new LatheGeometry([
+    new Vector2(.12, .82), new Vector2(.44, .67), new Vector2(.57, .18),
+    new Vector2(.69, -.42), new Vector2(.92, -.65), new Vector2(.91, -.71),
+    new Vector2(.74, -.70), new Vector2(.54, -.39),
+  ], 16);
+}
+
+function pineconeGeometry() {
+  const scales = Array.from({ length: 22 }, (_, i) => {
+    const angle = i*2.399963;
+    const reach = .56 * Math.sin(Math.PI * (i+3)/27);
+    const scale = new SphereGeometry(.39, 6, 4).scale(1.2, .51, .75);
+    scale.rotateY(-angle);
+    return scale.translate(Math.cos(angle)*reach, .88 - i*.078, Math.sin(angle)*reach);
+  });
+  const cone = mergeGeometries(scales);
+  scales.forEach((scale) => scale.dispose());
+  return cone;
+}
+
+function bowGeometry() {
+  const loops: BufferGeometry[] = [-1, 1].map((side) => new TubeGeometry(new CubicBezierCurve3(
+    new Vector3(), new Vector3(side*1.4,.94,-.05), new Vector3(side*1.68,-.52,.38),
+    new Vector3(side*.05,0,.07),
+  ), 14, .19, 6, false).scale(1,1,.52));
+  loops.push(new SphereGeometry(.3, 8, 5));
+  const geometry = mergeGeometries(loops);
+  loops.forEach((loop) => loop.dispose());
+  return geometry;
+}
+
 export function createTreeDecor(points: Attachment[], detail: number, reflections: number) {
   const root = new Group();
   const random = seededRandom(781);
   const chosen = points.filter((_, i) => i % (detail > 2 ? 2 : 3) === 0);
-  const decor = [
-    { geometry: new SphereGeometry(1, 24, 16), material: new MeshPhysicalMaterial({ color: "#8e2433", roughness: .28, metalness: .49, clearcoat: 1, clearcoatRoughness: .11, envMapIntensity: reflections }) },
+  const kinds = [
+    { geometry: new SphereGeometry(1, 24, 16), material: new MeshPhysicalMaterial({ color: "#9b1428", roughness: .18, metalness: .21, clearcoat: 1, clearcoatRoughness: .075, envMapIntensity: reflections }) },
     { geometry: new SphereGeometry(1, 24, 16), material: new MeshPhysicalMaterial({ color: "#ceaa67", metalness: .88, roughness: .23, envMapIntensity: reflections }) },
-    { geometry: new ConeGeometry(1, 1.6, 20, 1, true), material: new MeshPhysicalMaterial({ color: "#d6be8c", roughness: .32, metalness: .72, side: DoubleSide, envMapIntensity: reflections }) },
+    { geometry: bellGeometry(), material: new MeshPhysicalMaterial({ color: "#d6be8c", roughness: .32, metalness: .72, side: DoubleSide, envMapIntensity: reflections }) },
     { geometry: starGeometry(1, .23), material: new MeshPhysicalMaterial({ color: "#f5dfb2", roughness: .28, metalness: .54, clearcoat: .8, envMapIntensity: reflections }) },
     { geometry: new SphereGeometry(1, 24, 16), material: new MeshPhysicalMaterial({ color: "#f6eddd", metalness: .06, roughness: .47, clearcoat: .58, envMapIntensity: reflections }) },
-  ].map(({ geometry, material }, kind) => {
-    const mesh = new InstancedMesh(geometry, material, chosen.filter((_, i) => i % 5 === kind).length);
+    { geometry: pineconeGeometry(), material: new MeshStandardMaterial({ color: "#845733", roughness: .78 }) },
+    { geometry: bowGeometry(), material: new MeshPhysicalMaterial({ color: "#9a2b3d", roughness: .48, sheen: .85, sheenColor: new Color("#e9918f") }) },
+  ];
+  const decor = kinds.map(({ geometry, material }, kind) => {
+    const mesh = new InstancedMesh(geometry, material, chosen.filter((_, i) => i % kinds.length === kind).length);
     mesh.frustumCulled = false;
     mesh.castShadow = true;
     root.add(mesh);
@@ -82,7 +153,7 @@ export function createTreeDecor(points: Attachment[], detail: number, reflection
   const ferrules = new InstancedMesh(new CylinderGeometry(.017, .023, .032, 9), new MeshStandardMaterial({ color: "#c4a464", metalness: .8, roughness: .27 }), chosen.length);
   wire.frustumCulled = ferrules.frustumCulled = false;
   root.add(wire, ferrules);
-  const topper = new Mesh(starGeometry(.245, .035), new MeshPhysicalMaterial({ color: "#e3bd72", metalness: .68, roughness: .21, emissive: "#e4a34e", emissiveIntensity: .3, envMapIntensity: reflections }));
+  const topper = crownStar(reflections);
   topper.position.set(-.035, 4.12, 0);
   topper.rotation.y = .27;
   root.add(topper);
@@ -120,7 +191,7 @@ export function createTreeDecor(points: Attachment[], detail: number, reflection
       hanger.rotation.set(z.angle * .5, phase + t * .12, x.angle * .5);
       hanger.scale.setScalar(size);
       hanger.updateMatrix();
-      decor[index % 5].setMatrixAt(Math.floor(index / 5), hanger.matrix);
+      decor[index % kinds.length].setMatrixAt(Math.floor(index / kinds.length), hanger.matrix);
     }
     wire.instanceMatrix.needsUpdate = ferrules.instanceMatrix.needsUpdate = true;
     for (const mesh of decor) mesh.instanceMatrix.needsUpdate = true;
@@ -131,7 +202,7 @@ export function createTreeDecor(points: Attachment[], detail: number, reflection
 export function createLights(anchors: Attachment[], size: number, glow: CanvasTexture, stand: boolean, bloom = .35) {
   const group = new Group();
   const key = new Color();
-  const bulb = new InstancedMesh(new SphereGeometry(size, 10, 6), new MeshBasicMaterial({ toneMapped: false }), anchors.length);
+  const bulb = new InstancedMesh(new SphereGeometry(size, 8, 5), new MeshBasicMaterial({ toneMapped: false }), anchors.length);
   bulb.frustumCulled = false;
   group.add(bulb);
   const positions = new BufferAttribute(new Float32Array(anchors.length * 3), 3);
@@ -139,7 +210,7 @@ export function createLights(anchors: Attachment[], size: number, glow: CanvasTe
   const geometry = new BufferGeometry().setAttribute("position", positions).setAttribute("lightPower", intensities);
   const glowMaterial = new ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { lampGlow: { value: glow }, glowSize: { value: (stand ? 40 : 32) * (1 + bloom) }, glowOpacity: { value: bloom * .56 } },
+    uniforms: { lampGlow: { value: glow }, glowSize: { value: (stand ? 27 : 23) * (1 + bloom) }, glowOpacity: { value: bloom * .43 } },
     vertexShader: `
       uniform float glowSize;
       attribute float lightPower;
@@ -173,7 +244,7 @@ export function createLights(anchors: Attachment[], size: number, glow: CanvasTe
       dummy.updateMatrix();
       bulb.setMatrixAt(i, dummy.matrix);
       const power = .84 + .27 * Math.sin(phase + t * (.59 + i % 9 * .075)) + .13 * Math.cos(t * .41 + phase * 2);
-      key.set(i % 5 === 0 ? "#fff0d1" : "#ffd18b").multiplyScalar(1.34 + power);
+      key.set(i % 5 === 0 ? "#ffc482" : "#ffaf5c").multiplyScalar(.88 + power * .34);
       bulb.setColorAt(i, key);
       positions.setXYZ(i, dummy.position.x, dummy.position.y, dummy.position.z);
       intensities.setX(i, power);

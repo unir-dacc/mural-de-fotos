@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, AmbientLight, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial,
+  ACESFilmicToneMapping, AmbientLight, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshBasicMaterial,
   MeshDepthMaterial, MeshStandardMaterial, OrthographicCamera, PCFSoftShadowMap, Plane, PlaneGeometry, Scene,
   RGBADepthPacking, Raycaster, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type CanvasTexture,
 } from "three";
@@ -50,7 +50,7 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
   renderer.info.autoReset = false;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = dark ? 1.06 : .96;
+  renderer.toneMappingExposure = dark ? 1.2 : 1.02;
   renderer.setClearColor("#000000", 0);
   renderer.shadowMap.enabled = !!tree && graphics.shadows > 0;
   renderer.shadowMap.type = PCFSoftShadowMap;
@@ -59,7 +59,7 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
   const scene = new Scene();
   scene.environment = tree?.environment ?? null;
   scene.environmentIntensity = graphics.reflections;
-  const key = new DirectionalLight("#ffdfa8", 2.4);
+  const key = new DirectionalLight("#ffb772", 2.7);
   key.position.set(3, 5.8, 5);
   key.castShadow = renderer.shadowMap.enabled;
   key.shadow.mapSize.setScalar(Math.min(graphics.shadows || 512, renderer.capabilities.maxTextureSize));
@@ -67,34 +67,44 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
   key.shadow.camera.right = key.shadow.camera.top = 2;
   key.shadow.normalBias = .028;
   key.shadow.bias = -.0002;
-  scene.add(new AmbientLight("#e8d5af", .28), new HemisphereLight("#d6efe7", "#76533b", 1.48), key, key.target);
+  scene.add(new AmbientLight("#ffdeba", .55), new HemisphereLight("#d7ebd8", "#9e7e61", 2.0), key, key.target);
   const camera = new OrthographicCamera(-1, 1, 2.55, -2.55, .1, 40);
   const stand = new Group();
   const uniforms = bendUniforms();
   const glow = glowTexture();
   const treeDecor = tree && createTreeDecor(tree.ornaments, graphics.detail, graphics.reflections);
-  const bulbs = tree && createLights(tree.lights.filter((_, i) => i % (graphics.detail > 3 ? 2 : 3) === 0), .020, glow, true, graphics.bloom);
+  const bulbs = tree && createLights(tree.lights.filter((_, i) => i % (graphics.detail > 3 ? 1 : 2) === 0), .0135, glow, true, graphics.bloom);
   if (tree && treeDecor && bulbs) {
     const depth = bendMaterial(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }), uniforms);
+    const cutoutDepth = tree.sprig && bendMaterial(new MeshDepthMaterial({
+      depthPacking: RGBADepthPacking, map: tree.sprig, alphaTest: .32, side: DoubleSide,
+    }), uniforms);
     tree.model.traverse((object) => {
       if (!(object instanceof Mesh) || !(object.material instanceof MeshStandardMaterial)) return;
       bendMaterial(object.material, uniforms);
       object.customDepthMaterial = depth;
       object.castShadow = true;
       object.receiveShadow = true;
-      if (object.name === "Bark") {
+      if (object.name === "Needle_cards" && tree.sprig && cutoutDepth) {
+        object.material.map = tree.sprig;
+        object.material.alphaTest = .32;
+        object.material.side = DoubleSide;
+        object.material.emissiveMap = tree.sprig;
+        object.material.emissive.setRGB(.24, .29, .20);
+        object.customDepthMaterial = cutoutDepth;
+      } else if (object.name === "Bark") {
         object.material.normalMap = tree.normal ?? null;
         object.material.aoMap = tree.occlusion ?? null;
         object.material.aoMapIntensity = graphics.occlusion;
       } else if (object.material.vertexColors) {
-        object.material.emissive.setRGB(.008, .024, .012);
+        object.material.emissive.setRGB(.010, .036, .016);
       }
     });
     stand.add(tree.model, treeDecor.root, bulbs.group, createGifts(graphics.textures, graphics.reflections),
-      contactShadow(glow, .64));
+      contactShadow(glow, dark ? .79 : .64));
     scene.add(stand);
   }
-  const snowCount = Math.round(graphics.particles * .55);
+  const snowCount = Math.round(graphics.particles * .64);
   const snow = createSnow(snowCount, !dark);
   snow.uniforms.uAtmosphere.value = graphics.atmosphere;
   scene.add(snow.points);
