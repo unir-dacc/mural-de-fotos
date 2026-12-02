@@ -20,8 +20,8 @@ test("saved values are constrained and manual presets retain their graphics on m
   const saved = readPreferences(JSON.stringify({ season: "off", preset: "Ultra", overrides: { dpr: 200, wind: -4 } }));
   assert.deepEqual(saved.overrides, { dpr: 3, wind: 0 });
   assert.equal(effectiveGraphics(saved, true).particles, levels.Ultra.particles);
-  assert.equal(effectiveGraphics(defaults, true).particles, levels.Low.particles);
-  assert.ok(levels.Cinematic.shadows > levels.Ultra.shadows);
+  assert.equal(effectiveGraphics(defaults, true).particles, levels.Lite.particles);
+  assert.ok(levels.Extreme.shadows > levels.Ultra.shadows);
 });
 
 test("seeding is reproducible and wind varies continuously", () => {
@@ -65,4 +65,36 @@ test("pendulum settles under damping and has a stable equilibrium under steady w
   assert.ok(Math.abs(forced.angle - Math.asin(.45 / .5 / 9.81)) < .001);
   assert.ok(Math.abs(forced.velocity) < .002);
   assert.ok(Math.abs(damp(damp(1, 0, 8, .05), 0, 8, .05) - damp(1, 0, 8, .1)) < 1e-12);
+});
+
+test("saved V2 presets migrate to the hybrid levels", () => {
+  assert.equal(readPreferences('{"preset":"Low"}').preset, "Lite");
+  assert.equal(readPreferences('{"preset":"Cinematic"}').preset, "Extreme");
+});
+
+test("the published assets match their manifest and provide mesh deformation data", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { createHash } = await import("node:crypto");
+  const { parseManifest } = await import("../../lib/christmas/asset-manifest.ts");
+  const directory = new URL("../../public/christmas/", import.meta.url);
+  const manifest = parseManifest(JSON.parse(await readFile(new URL("manifest.json", directory), "utf8")));
+  for (const { path, bytes, sha256 } of Object.values(manifest.assets)) {
+    const file = await readFile(new URL(path, directory));
+    assert.equal(file.length, bytes);
+    assert.equal(createHash("sha256").update(file).digest("hex"), sha256);
+    if (path.endsWith(".glb")) {
+      assert.equal(file.readUInt32LE(0), 0x46546c67);
+      const gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)));
+      assert.ok(gltf.extensionsRequired.includes("EXT_meshopt_compression"));
+      for (const { primitives } of gltf.meshes) for (const { attributes } of primitives) {
+        assert.ok(Number.isInteger(attributes._BRANCHROOT));
+        assert.ok(Number.isInteger(attributes._BRANCHPHASE));
+      }
+    }
+  }
+  assert.throws(() => parseManifest({ schema: 1, assets: {} }), /Incomplete/);
+  assert.throws(() => parseManifest({
+    schema: 1,
+    assets: { ...manifest.assets, "tree.webp": { ...manifest.assets["tree.webp"], path: "../tree.webp" } },
+  }), /Invalid graphics asset/);
 });

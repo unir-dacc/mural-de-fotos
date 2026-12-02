@@ -1,6 +1,6 @@
-# Natal no Mural UNIR
+# Ambientação natalina híbrida
 
-A opção sazonal vive no frontend web. A página inicial conserva a galeria e seus pontos de entrada. Uma camada transparente desenha a guirlanda e, em janelas a partir de 1680 px, a árvore nas margens disponíveis. **Cinema**, no cabeçalho, abre uma cena de tela cheia com a mesma vegetação, presentes interativos e até quatro fotografias públicas recentes.
+A decoração faz parte da página inicial do Mural UNIR. A guirlanda envolve o cabeçalho. O pinheiro e os presentes ocupam a margem direita a partir de 1680 px, sem diminuir a área da galeria. O canvas e as imagens transparentes ficam em uma camada decorativa que não recebe cliques. O compositor preserva as cores da galeria.
 
 ## Executar localmente
 
@@ -11,44 +11,82 @@ yarn install --frozen-lockfile
 NEXT_PUBLIC_API_BASE_URL=http://localhost:4000 yarn dev
 ```
 
-Abra `http://localhost:3000/mural`. Use a URL da API do seu ambiente, com o prefixo definido pelo backend se houver. Abra **Preferências da temporada**, selecione **Natal ativado** e aplique. Em dezembro, a opção automática usa `America/Porto_Velho`. Entre em **Cinema** pelo cabeçalho e ajuste a qualidade pelo ícone de controles. **Cinematic** é o preset de maior qualidade. Use **Sair** ou Escape para retornar.
+Abra `http://localhost:3000/mural`. Ajuste a URL da API ao seu ambiente. Em **Preferências da temporada**, selecione **Natal ativado** ou deixe **Automático em dezembro**, no fuso de Porto Velho. A decoração carrega mesmo se a API do mural estiver indisponível.
 
-As preferências ficam no navegador. O modo claro/escuro é independente. Na preferência de movimento reduzido ou com **Animar a cena** desligado, a cena desenha quadros estáticos sob demanda. A navegação por teclado e toque tem botões e links equivalentes às áreas 3D clicáveis.
+- **Fallback** usa imagens WebP estáticas renderizadas pelo Cycles.
+- **Lite** usa um loop WebP com transparência, garlandas com movimento discreto e flocos CSS.
+- **Medium**, **High**, **Ultra** e **Extreme** carregam um GLB cada. Os níveis aumentam a densidade de agulhas, número de ornamentos, sombras e partículas. Ultra e Extreme também carregam mapas de relevo e oclusão, e uma sonda HDR.
+- **Auto** usa Lite em janelas compactas, Fallback com movimento reduzido e Medium em telas largas. Em WebGL2 monitora o tempo de quadro, ajusta DPR e recua para Lite quando detecta renderização por software ou desempenho persistentemente baixo.
+- Em telas estreitas a guirlanda permanece disponível. O loop também é suspenso quando a preferência de movimento reduzido está ativa.
 
-## Arquitetura
+## Auditoria da implementação anterior
 
-| Camada | Arquivos | Responsabilidade |
-|---|---|---|
-| Integração | `app/layout.tsx`, `components/header.tsx`, `components/photo-modal.tsx`, `components/skeleton-loader.tsx` | Provedor sazonal, controles e ganchos visuais sobre a navegação existente |
-| Tema e controles | `seasonal-provider.tsx`, `seasonal-experience.tsx`, `settings.tsx`, `styles/themes/christmas.css`, `lib/christmas/preferences.ts` | Persistência validada, estados sazonais, presets, ajustes e estilos |
-| Tela cheia e API | `cinematic-experience.tsx`, `lib/christmas/gallery.ts` | Diálogo, foco, Escape e links para o modal existente via `/?post=ID` |
-| Motor | `graphics-canvas.tsx`, `graphics-engine.ts` | WebGL2, contextos exclusivos, câmera, raycasting, iluminação, métricas e descarte |
-| Geometria e GLSL | `vegetation.ts`, `decorations.ts`, `snowfall.ts`, `atmosphere.ts`, `lib/christmas/physics.ts` | Pinheiro, folhagem, cordões, ornamentos, presentes, neve, névoa e dinâmica |
+- A árvore era reconstruída no navegador para cada montagem, inclusive quando ficava fora da região visível. As malhas transitórias de agulhas tinham custo alto de alocação e transferência à GPU.
+- O gerador do ambiente de reflexos rodava por contexto. O antigo modo em tela cheia acrescentava piso, HDR sintético, fotografias, efeitos e passes que não serviam à galeria.
+- A falha do renderer ocultava toda a decoração na página principal. A criação e o descarte do contexto dependiam do ciclo do componente, com remontagens em mudanças de configuração.
+- Vento, pêndulos, projeção do ponteiro e neve já funcionavam de forma independente do modo em tela cheia. Eles foram preservados no motor da galeria.
 
-O WebGL foi implementado diretamente com Three.js r179.1 e suas declarações TypeScript r179.0. A galeria é DOM com CSS. O motor usa um canvas por vez, carregado dinamicamente quando a temporada está ativa. O modo Cinema e a consulta das suas fotos são carregados quando o usuário abre o diálogo. Os utilitários de controle do React Three Fiber, Drei, Rapier e GSAP foram dispensados porque a cena tem um ciclo de renderização, um conjunto limitado de animações e forças com solução local. Os passes de pós-processamento são os do próprio Three.js.
+## Como a V3 distribui o trabalho
 
-- Tronco e galhos usam tubos poligonais e agulhas trianguladas de cores variadas. A geometria agrega a copa em poucos meshes. A qualidade muda a tesselação e a densidade de folhagem.
-- O shader da copa modula flexão por altura, distância ao ponto de fixação e fase de cada galho. O mesmo cálculo roda para os pontos que sustentam enfeites e luzes. O campo de vento combina três escalas de ruído interpolado. A projeção do ponteiro é recalculada em cada quadro e a força decai com a distância e com o amortecimento temporal.
-- Os ornamentos usam dois eixos de pêndulo, massa, comprimento, gravidade, amortecimento e integração semi-implícita com subpassos. Corpos, fios e bulbos usam instancing. Os presentes são abertos com raycasting ou pelo botão acessível.
-- A neve usa atributos por partícula e GLSL para calcular trajetória, velocidade terminal aproximada com arrasto, repulsão e opacidade. Não há elementos DOM por partícula. A névoa combina atenuação exponencial em profundidade e uma camada atmosférica aditiva com ruído de valor.
-- A cena usa materiais metálicos, cerâmicos e com clearcoat, um mapa ambiente HDR gerado com PMREM, luzes direcionais e pontuais, sombras PCF e tone mapping ACES. No Cinema, há bloom por luminância, SSAO e profundidade de campo conforme o preset. O brilho dos bulbos na cena transparente usa uma nuvem de pontos com halo.
-- O modo Auto adapta o DPR com tempo de quadro medido. A qualidade manual usa o preset ou seus ajustes até o limite físico do buffer do navegador. O motor pausa em abas ocultas ou canvas fora da viewport, libera recursos ao desmontar e oferece nova tentativa no Cinema após perda de contexto. O tempo de renderização do painel é o tempo de submissão na CPU.
+1. O Blender constrói ramificações primárias, secundárias e terciárias a partir de uma seed determinística. Um modelo de origem mais denso alimenta a renderização estática e o loop. O mapa tangente de normal é transferido de uma malha de casca de alta resolução para uma superfície UV. Uma segunda passagem grava oclusão ambiente.
+2. O exportador produz quatro GLBs de execução. O encoder Meshopt empacota buffers de vértices e índices e confere a decodificação dos atributos. Os atributos `_BRANCHROOT` e `_BRANCHPHASE` são mantidos. Os pontos de suporte de luzes e enfeites usam uma tabela comum.
+3. Cycles por CPU e Open Image Denoise renderizam as imagens transparentes. FFmpeg comprime a imagem estática, a guirlanda e o loop. Os mapas de dados usam WebP sem perdas. Uma sonda RGBE pequena contém as luzes de estúdio e é filtrada pelo renderer nos presets avançados.
+4. A V3 monta a imagem estática enquanto a GPU inicializa. O loader consulta o manifesto, verifica o formato e baixa só o nível escolhido. Um canvas executa deformação da vegetação, campo de vento, pêndulos, partículas, sombras dinâmicas e halos locais. O cursor parado continua influenciando a cena. A aba oculta interrompe o loop.
+5. Ausência de WebGL2, falha do loader, erro de shader e perda de contexto são estados diferentes. O navegador tenta recuperar uma vez após perda de contexto. Enquanto isso exibe o poster. A galeria e seus fluxos são independentes do renderer.
 
-A cena pede o feed existente sem credenciais e exige explicitamente `public: true`. São usados os URLs da mídia de capa, com tamanho e proporção preservados. As fotografias seguem os controles do navegador para texturas WebGL. Se o armazenamento impedir CORS, os links textuais permitem abrir os posts pelo fluxo existente. O motor gráfico não recebe credenciais de sessão.
+Os GLBs são Meshopt. Foi escolhido WebP para os dois mapas de dados porque o transcoder Basis da versão Three.js instalada adicionaria cerca de 571 KiB antes de comprimir, enquanto os mapas publicados somam cerca de 79 KiB. O servidor não precisa transcodificar nada por visita. [Manual do Cycles](https://docs.blender.org/manual/en/4.5/render/cycles/render_settings/sampling.html) · [Especificação Meshopt](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Vendor/EXT_meshopt_compression/README.md)
+
+## Operação offline
+
+O servidor informado tem Xeon da família E-2300, 32 GB de RAM, HD de 2 TB e GPU integrada. Ainda é preciso confirmar SKU, threads, drivers, limites térmicos, carga e espaço disponível. O job foi testado localmente em Ryzen, em CPU. Para diagnosticar o Xeon, o administrador pode rodar:
+
+```sh
+scripts/graphics/diagnose-server.sh
+scripts/graphics/diagnose-server.sh --containers
+```
+
+O segundo comando também consulta o consumo atual dos containers. Nenhum comando inicia, para ou altera serviços.
+
+### Blender instalado na estação
+
+```sh
+yarn install --frozen-lockfile
+python3 scripts/graphics/generate-assets.py --smoke --threads 4 \
+  --cache /tmp/mural-graphics-test-cache --output /tmp/mural-graphics-test
+python3 scripts/graphics/generate-assets.py --threads 4 --samples 64 \
+  --resolution 560 --texture-size 256 --frames 12
+```
+
+O job precisa de Blender com exportação de atributos glTF, FFmpeg com WebP, Node.js com Meshoptimizer e Python 3.11+. Use 64 a 128 samples para primeiras provas. Suba para 256 a 512 e texturas maiores depois de medir o host. Passe `--no-denoise` para uma comparação controlada. O loop usa resolução e samples menores que o poster.
+
+### Container isolado
+
+```sh
+mkdir -p .cache/christmas/release
+GRAPHICS_UID="$(id -u)" GRAPHICS_GID="$(id -g)" \
+docker compose -f infra/graphics/compose.graphics.yml --profile offline run --rm --build graphics
+```
+
+O perfil usa um job por cache e destino, quatro CPUs e threads como ponto de partida, memória e swap limitados a 10 GB, limite de processos, diretórios montados para cache e release, e rede desligada durante a execução. Os limites são configuráveis por `GRAPHICS_CPUS`, `GRAPHICS_THREADS`, `GRAPHICS_MEMORY`, `GRAPHICS_PIDS`, `GRAPHICS_TMP_SIZE`, `GRAPHICS_TIMEOUT` e `GRAPHICS_STAGING_MIB`. O orçamento de staging é verificado ao final de cada etapa, e o tmpfs tem limite imposto pelo Docker. Reserve a execução pesada para uma janela com baixa carga.
+
+### Cache, publicação e rollback
+
+Os estágios de modelos, imagens, loop e baking têm chaves separadas. A execução reutiliza um estágio se a chave e todos os hashes dos resultados conferirem. Se interrompido, o job termina o grupo de processos do comando em execução. Apenas resultados concluídos recebem nome definitivo. O manifesto recebe uma troca atômica depois da cópia dos assets. Os arquivos hashados têm cache de um ano. O manifesto é revalidado.
+
+Para promover o resultado do container, copie os assets hashados aprovados ao diretório `public/christmas`. Preserve os arquivos da versão anterior. Valide e ative o novo manifesto:
+
+```sh
+python3 scripts/graphics/restore-manifest.py \
+  .cache/christmas/release/christmas/manifest.json public/christmas
+```
+
+Antes de promover manualmente, arquive o manifesto ativo. Uma geração direta em `public/christmas` arquiva a versão anterior em `.cache/christmas/previous-manifest.json`. Para rollback, passe o manifesto arquivado ao mesmo comando. Ele confere SHA-256 e tamanho de cada arquivo antes da troca. Em um container Next.js com a pasta pública incorporada à imagem, entregue a alteração no processo normal de publicação administrado da aplicação.
 
 ## Assets e licenças
 
-| Recurso | Origem e licença | Formato, tamanho e finalidade |
-|---|---|---|
-| Pinheiro, agulhas, ramos, ornamentos, presentes, piso e guirlanda | Gerados pelo código da feature no repositório | Geometrias e buffers em memória. Sem download de modelos. |
-| Papel, tecido, madeira e halo | Gerados pelo código da feature no repositório | CanvasTexture em RGBA de 64–512 px. De 16 KiB a 1 MiB por textura base, antes dos mipmaps. Sem arquivos raster de ambientação. |
-| Reflexos | RoomEnvironment, parte do Three.js, MIT | Mapa radiométrico local processado por PMREM. Sem EXR ou HDRI externo. |
-| Fotografias da experiência | API do Mural UNIR, com os mesmos direitos do conteúdo original | Até quatro capas públicas. Tamanho e formato determinados pela API. |
-| Imagens de validação | Ilustrações SVG geradas pela fixture local e vídeo H.264 produzido com FFmpeg | Dados de teste usados nas capturas. As ilustrações não fazem parte da aplicação. |
+Pinheiro, ramificações, guirlanda, pinhas, frutos, ornamentos, presentes, casca, texturas e sonda HDR são originais e reproduzíveis a partir de `scripts/graphics`. A árvore toma a estrutura de ramificação de abetos como referência. O caminho em `public/christmas/manifest.json` registra tamanho e hash para todos os recursos. Os arquivos de origem densos existem apenas durante a geração. Three.js e Meshoptimizer são MIT. As imagens de comparação do navegador usam a fixture local de testes.
 
-O mapa ambiente e os modelos são gerados em runtime, então não há GLB para compactar. A distribuição depende dos chunks JS já minimizados pelo Next.js. A experiência usa a direção artística e os padrões de interação como referências qualitativas. [Lusion](https://lusion.co/) · [Bruno Simon](https://bruno-simon.com/) · [Awwwards](https://www.awwwards.com/sites/bruno-simon-portfolio) · [Demonstrações do Three.js](https://threejs.org/examples/) · [Licença do Three.js](https://github.com/mrdoob/three.js/blob/r179/LICENSE)
-
-## Verificações reproduzíveis
+## Validação técnica
 
 ```sh
 yarn test:christmas
@@ -57,68 +95,69 @@ yarn eslint . --ignore-pattern '.next/**'
 yarn build
 ```
 
-Para executar a suíte de navegador, inicie uma cópia local da aplicação com `NEXT_PUBLIC_API_BASE_URL=http://mural-fixture.test`. O teste intercepta esse domínio e usa dados sintéticos. Aponte `MURAL_PLAYWRIGHT_MODULE` para o Playwright Core instalado, `CHROME_BIN` para seu Chrome e `MURAL_URL` para o servidor local.
+Os sete testes verificam o fuso e a persistência, a migração de preferências, o vento e pêndulo, a força contínua do ponteiro e a integridade dos GLBs e do manifesto. A comparação com a V2 encontrou os mesmos 11 erros de TypeScript e as mesmas 30 falhas e 11 advertências de ESLint. A V3 produziu as 16 páginas com Next.js 15.2.3. O build na estação usou uma fixture de fonte Inter para dispensar a rede.
+
+No Chrome, com a API interceptada, passaram autenticação, cadastro, pesquisa, filtros, imagens, vídeo, curtida, comentário, upload, perfil, reconhecimento facial, paginação, modais e preservação de rolagem. Passaram também a perda e recuperação simulada do contexto WebGL2 no Medium, a viewport móvel, movimento reduzido, desativação sazonal, fallback sem WebGL2 e página com API devolvendo HTTP 503. O servidor local retornou `no-cache` para o manifesto e `immutable, max-age=31536000` para o GLB.
+
+O teste de navegador requer o Playwright Core e um servidor iniciado com `NEXT_PUBLIC_API_BASE_URL=http://mural-fixture.test`.
 
 ```sh
+MURAL_URL=http://127.0.0.1:3000 \
 MURAL_PLAYWRIGHT_MODULE=/caminho/para/playwright-core \
 CHROME_BIN=/usr/bin/google-chrome \
-MURAL_URL=http://127.0.0.1:3000 \
-MURAL_TEST_OUTPUT=/tmp/mural-christmas-results \
+MURAL_BROWSER_TASK=presets \
+MURAL_PRESET=Medium \
+MURAL_TEST_OUTPUT=/tmp/mural-v3-medium \
 node tests/christmas/browser.mjs
 ```
 
-Use `MURAL_BROWSER_TASK=graphics` para medir o tema padrão e cada preset sem repetir os fluxos das rotas existentes. `MURAL_VIEWPORT_WIDTH` e `MURAL_VIEWPORT_HEIGHT` permitem fixar o enquadramento. Use `MURAL_BROWSER_TASK=regression` para os contratos da galeria com a API simulada e `MURAL_BROWSER_TASK=accessibility` para a verificação móvel e sem WebGL2. O Chrome da suíte gráfica é iniciado explicitamente com SwiftShader. Os resultados desse teste caracterizam renderização por software.
+Use `regression` para os fluxos do mural e `accessibility` para mobile, fallback e API indisponível. Use `v2` apontando para uma instância local da revisão `7d42061` para repetir a comparação. O modo gráfico da suíte utiliza SwiftShader.
 
-## Resultado da validação
+## Benchmark offline
 
-| Verificação | Resultado |
-|---|---|
-| Testes unitários | Cinco casos passaram. Cobrem fuso sazonal, persistência, vento, repulsão com ponteiro parado e convergência do pêndulo. |
-| Build de produção | A base e a feature produziram todas as rotas com Next.js 15.2.3 e React 19.0.0. O build local de teste usou fixture para a fonte Inter por causa das falhas de rede. |
-| TypeScript | Onze erros preexistentes, com diagnósticos idênticos na comparação da base com a feature. Incluem propriedades de filtros, tipos de ID, referências React e props de diálogo. |
-| ESLint | 38 erros e 11 avisos tanto na base quanto na feature. O lint foi executado diretamente com ESLint, ignorando a saída `.next`. |
-| Chrome com API simulada | Login, envio do cadastro, pesquisa, ordenação, carregamento de imagens, seleção e carregamento de vídeo, curtida, comentário, upload multipart, perfil, rota de reconhecimento facial, paginação infinita, rolagem após fechar o modal, alternância claro/escuro e desativação sazonal. |
-| Chrome e acessibilidade | Navegação móvel em 390 × 844, movimento reduzido, acesso ao Cinema, abertura do presente pelo botão e por raycasting, Escape e fallback simulado sem WebGL2. Nenhum erro de shader ou hidratação observado nas capturas concluídas. |
+Release publicada de teste com Blender 5.2.4, Cycles por CPU, quatro threads, 64 samples, 560 px, 12 quadros e mapas de 256 px. A estação usou AMD Ryzen 7 5700U. A geração levou 86,95 s, o pico registrado em um subprocesso foi de aproximadamente 867 MiB e o tempo acumulado de CPU dos subprocessos foi de 285,2 s. A release ocupa aproximadamente 8,55 MiB. Um teste reduzido subsequente confirmou quatro etapas reaproveitadas em 0,03 s. O perfil Docker passou na validação de configuração do Compose. O benchmark no Xeon, a execução do container nesse host e a medição térmica estão pendentes. [Dados offline](benchmark-offline-v3.json)
 
-A revisão de regressão testou o cliente com respostas HTTP interceptadas. As rotas, permissões e a persistência do serviço publicado requerem validação em ambiente integrado. O backend de referência tem limitações preexistentes no cadastro, nas operações de curtida e nas URLs de mídia do detalhe direto. A cena usa o modal do mural, que já consome a lista `Media`. O `package-lock.json` já divergia de `package.json` e as instalações pela rede falharam durante a validação. A cópia temporária foi reconstruída com cache e os pacotes centrais travados, incluindo o SWC 15.2.3. A entrega segue o Yarn Classic do Dockerfile.
+## Benchmark de navegador
 
-## Benchmark local
+Chrome 158 headless, AMD Ryzen 7 5700U, SwiftShader por software, 1920 × 1000 e DPR de tela 1. As execuções usaram builds locais e a mesma fixture. A estação permaneceu em uso, sem isolamento térmico. A comparação de contagens geométricas é mais robusta do que a comparação de taxas nessa condição.
 
-Chrome 158 headless em Fedora x86-64, AMD Ryzen 7 5700U, viewport de 1280 × 720 e DPR de tela 1. O renderer confirmou **SwiftShader por software**. O Firefox, o Safari e a meta de 60 FPS em GPU física continuam sem medição. Os valores descrevem essa sessão local, com atividade de build e captura em parte da coleta. Eles não são uma projeção para hardware dedicado.
-
-| Cena | FPS | Quadro médio em ms | p95 em ms | Draw calls | Triângulos | Partículas | Primeira métrica em s |
+| Versão e preset | FPS | Quadro médio em ms | p95 em ms | Draw calls | Triângulos | Pronto em ms | Assets transferidos em KiB |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Tema padrão | 11,73 | 85,3 | 50,0 | 0 | 0 | 0 | — |
-| Natal ambiente Medium | 0,14 | 7.133,0 | 7.133,0 | 29 | 44.552 | 1.320 | — |
-| Cinema Low | 0,54 | 1.786,1 | 1.283,2 | 92 | 129.714 | 800 | 34,2 |
-| Cinema Medium | 0,32 | 2.989,9 | 3.599,9 | 119 | 295.316 | 2.400 | 16,9 |
-| Cinema High | 0,12 | 8.658,0 | 7.333,0 | 211 | 767.941 | 4.400 | 32,6 |
-| Cinema Ultra | 0,11 | 9.224,6 | 7.649,8 | 304 | 1.407.312 | 8.200 | 30,7 |
-| Cinema Cinematic, amostra isolada | 0,20 | 5.099,8 | 5.099,8 | 304 | 1.814.224 | 14.000 | — |
+| V3 padrão | 23,55 | 42,5 | 16,8 | 0 | 0 | — | — |
+| V2 Medium | 0,98 | 987,5 | 1.383,2 | 88 | 295.248 | — | — |
+| V3 Fallback | 17,64 | 56,7 | 286,3 | 0 | 0 | 447 | 161 |
+| V3 Lite | 8,61 | 116,1 | 133,3 | 0 | 0 | 385 | 307 |
+| V3 Medium | 5,46 | 168,8 | 149,9 | 60 | 76.584 | 7.279 | 968 |
+| V3 High | 2,55 | 361,3 | 266,6 | 60 | 98.168 | 8.448 | 1.225 |
+| V3 Ultra | 0,95 | 1.040,0 | 666,6 | 60 | 129.908 | 9.863 | 1.846 |
+| V3 Extreme | 0,79 | 1.233,3 | 800,0 | 60 | 175.268 | 10.748 | 2.659 |
 
-O p95 descreve apenas os intervalos disponíveis na janela do painel. Ultra e Cinematic têm poucas amostras no SwiftShader. A troca sequencial para Cinematic excedeu o tempo do Playwright. A linha isolada usa o primeiro intervalo ativo de outro processo com o mesmo viewport. As contagens vêm do renderer e incluem as passagens de sombra e pós-processamento. A medição de primeira métrica vai do controle do preset à primeira amostra disponível. Ela inclui criação dos recursos procedurais e custo da automação.
+O Medium reduziu em 74,1% os triângulos nessa medição, de 295.248 para 76.584. Os níveis sem WebGL2 transferiram só imagens e o manifesto. Nos níveis 3D, o tamanho transferido inclui o poster inicial e os recursos observados pelo navegador. A coluna **Pronto** mede do reinício da página ao modo selecionado ficar disponível, incluindo navegação. As contagens de triângulos podem incluir a passagem de sombra do quadro observado. Os resultados não demonstram 60 FPS em GPU física. [Dados do navegador](benchmark-browser-v3.json)
 
-No relatório do Next.js, a primeira carga da página inicial passou de aproximadamente 198 kB para 204 kB. Os dois chunks que contêm o motor e a implementação gráfica totalizaram aproximadamente 87 KiB em gzip. Eles são carregados apenas quando solicitados pelo fluxo sazonal. A cena não contém arquivos externos de textura ou modelo. [Dados brutos](benchmark-swiftshader.json)
+## Capturas
 
-## Checklist de entrega
+Estas são capturas do aplicativo no Chrome com dados sintéticos da suíte. As imagens de teste não são recursos do site.
 
-- [x] Galeria principal preservada, com quatro colunas no desktop largo e decoração nas margens.
-- [x] Vegetação 3D com tronco, galhos, agulhas, enfeites, estrela e cordão de luzes.
-- [x] Vento, deformação de folhagem, pêndulo e força de ponteiro persistente entre eventos.
-- [x] Neve em profundidade, reflexos ambientais, sombras, bloom, SSAO e profundidade de campo nos presets pertinentes.
-- [x] Presentes reiniciáveis, mensagem da comunidade e publicação real acessível pelo modal.
-- [x] Seis presets, ajustes individuais, telemetria opcional e tema totalmente desativável.
-- [x] Modo Cinema com Escape, interação por toque, movimento reduzido e fallback.
-- [ ] Validar 60 FPS, qualidade visual em GPU física e comportamento com a API de produção.
+| Captura | Dimensões |
+|---|---:|
+| [Mural padrão](screenshots/original.jpg) | 1920 × 1000 |
+| [Ambientação anterior](screenshots/v2.jpg) | 1920 × 1000 |
+| [V3 em tema escuro](screenshots/v3-dark.jpg) | 1920 × 1000 |
+| [V3 em tema claro](screenshots/v3-light.jpg) | 1920 × 1000 |
+| [Árvore, presentes e enfeites](screenshots/v3-tree-detail.jpg) | 352 × 470 |
+| [Guirlanda](screenshots/v3-garland-detail.jpg) | 2560 × 61 |
+| [Fallback](screenshots/v3-fallback.jpg) | 1920 × 1000 |
+| [Lite](screenshots/v3-lite.jpg) | 1920 × 1000 |
+| [High](screenshots/v3-high.jpg) | 1920 × 1000 |
+| [Ultra](screenshots/v3-ultra.jpg) | 1920 × 1000 |
+| [Extreme](screenshots/v3-extreme.jpg) | 1920 × 1000 |
+| [Sem WebGL2](screenshots/v3-no-webgl2.jpg) | 1920 × 1000 |
+| [Mobile](screenshots/v3-mobile.jpg) | 390 × 844 |
+| [API indisponível](screenshots/v3-no-api.jpg) | 2560 × 1440 |
 
-## Capturas reais
+## Limitações verificadas
 
-Capturas do Chrome em execução, com conteúdo sintético servido pelo teste HTTP. A captura Cinematic usa o quadro estático para facilitar a inspeção visual. Os JPEGs são cópias comprimidas das capturas PNG.
-
-| Captura | Viewport | Tamanho |
-|---|---:|---:|
-| [Mural com tema padrão](screenshots/mural-padrao.jpg) | 1280 × 720 | 130 KiB |
-| [Galeria natalina em viewport larga](screenshots/mural-natal.jpg) | 1920 × 1000 | 246 KiB |
-| [Modo Cinema no preset Cinematic](screenshots/cinema-cinematic.jpg) | 1440 × 900 | 217 KiB |
-| [Galeria em viewport móvel](screenshots/mural-mobile.jpg) | 390 × 844 | 51 KiB |
-| [Fallback sem WebGL2](screenshots/cinema-fallback.jpg) | 1920 × 1000 | 48 KiB |
+- A versão com WebGL2 usa LODs mais leves do que o modelo usado pelo Cycles. A copa no Medium tem contorno e sombreamento menos densos do que o poster.
+- A guirlanda usa uma imagem renderizada e oscilação na camada decorativa. A interação física por vértices se aplica à árvore no modo WebGL2.
+- O modo Lite e as imagens WebP foram verificados no Chrome. Safari e Firefox não foram executados.
+- O acesso à API real, a meta de FPS em GPU física, o benchmark no Xeon e a execução do container no servidor seguem para validação do administrador.
