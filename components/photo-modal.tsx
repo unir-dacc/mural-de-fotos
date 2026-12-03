@@ -635,7 +635,7 @@ export function PhotoModal({ postId, onClose, isOpen }: PhotoModalProps) {
   const [token, setToken] = useState<string | null>(null);
   const [comment, setComment] = useState("");
   const [comments, setComments] = useState<PostComment[]>([]);
-  const [liked, setLiked] = useState(false);
+  const [liked, setLiked] = useState<boolean | null>(null);
   const [likesCount, setLikesCount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -678,6 +678,7 @@ export function PhotoModal({ postId, onClose, isOpen }: PhotoModalProps) {
 
     const fetchPhotoData = async () => {
       setIsLoading(true);
+      setLiked(null);
       try {
         const savedToken = localStorage.getItem("token");
         setToken(savedToken || null);
@@ -707,7 +708,7 @@ export function PhotoModal({ postId, onClose, isOpen }: PhotoModalProps) {
             });
             setLiked(!!likeResponse.data);
           } catch {
-            setLiked(false);
+            setLiked(null);
           }
         }
 

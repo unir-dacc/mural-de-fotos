@@ -48,7 +48,7 @@ export default function PostPage() {
   const [token, setToken] = useState<string | null>(null);
   const [comment, setComment] = useState("");
   const [comments, setComments] = useState<any[]>([]);
-  const [initialLiked, setLiked] = useState(false);
+  const [initialLiked, setLiked] = useState<boolean | null>(null);
   const [initialCount, setLikesCount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -86,6 +86,7 @@ export default function PostPage() {
   useEffect(() => {
     const fetchPhotoData = async () => {
       setIsLoading(true);
+      setLiked(null);
       try {
         const savedToken = localStorage.getItem("token");
         setToken(savedToken);
@@ -131,7 +132,7 @@ export default function PostPage() {
             setLiked(!!likeResponse.data);
           } catch (error) {
             console.error("Erro ao verificar like:", error);
-            setLiked(false);
+            setLiked(null);
           }
         }
       } catch (error) {
