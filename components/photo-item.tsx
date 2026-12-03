@@ -3,6 +3,9 @@ import type React from "react";
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Heart, MessageCircle, User, Play, ImageIcon } from "lucide-react";
+import { useSeason } from "@/components/christmas/seasonal-provider";
+import { useAuth } from "@/context/auth-context";
+import { usePostLike } from "@/lib/use-post-like";
 import { cn } from "@/lib/utils";
 
 interface PhotoCounts {
@@ -53,7 +56,13 @@ export function PhotoItem({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
-  const likeCount = photo._count?.likes ?? 0;
+  const { active } = useSeason();
+  const { isAuthenticated } = useAuth();
+  const [token, setToken] = useState<string | null>(null);
+  useEffect(() => {
+    setToken(isAuthenticated ? localStorage.getItem("token") : null);
+  }, [isAuthenticated]);
+  const like = usePostLike(photo.id, photo._count?.likes ?? 0, null, token);
   const commentCount = photo._count?.comments ?? 0;
   const mediaCount = photo._count?.Media ?? 0;
   const caption = photo.caption || "Sem título";
@@ -134,7 +143,7 @@ export function PhotoItem({
   if (!photo.id) return null;
 
   return (
-    <div ref={innerRef} className={cn("photo-item", highlightClass, className)}>
+    <div ref={innerRef} className={cn("photo-item relative", highlightClass, className)}>
       <a href={href} onClick={handlePhotoClick} className="block h-full">
         <div className="relative h-full cursor-pointer overflow-hidden rounded-lg bg-background shadow-md transition-all duration-300 hover:shadow-lg">
           <div
@@ -202,11 +211,11 @@ export function PhotoItem({
               />
             )}
 
-            <div className="absolute bottom-2 right-2 z-10 flex items-center gap-2 text-xs text-white">
-              <div className="flex items-center gap-1 rounded-full bg-black/60 px-2 py-1">
+            <div className={cn("absolute bottom-2 right-2 z-10 flex items-center gap-2 text-xs text-white", active && "pr-12")}>
+              {!active && <div className="flex items-center gap-1 rounded-full bg-black/60 px-2 py-1">
                 <Heart className="h-3 w-3" />
-                <span>{likeCount}</span>
-              </div>
+                <span>{like.count}</span>
+              </div>}
               <div className="flex items-center gap-1 rounded-full bg-black/60 px-2 py-1">
                 <MessageCircle className="h-3 w-3" />
                 <span>{commentCount}</span>
@@ -229,6 +238,21 @@ export function PhotoItem({
           </div>
         </div>
       </a>
+      {active && <button type="button"
+        className="absolute bottom-2 right-2 z-10 flex min-h-6 min-w-10 items-center justify-center gap-1 rounded-full bg-black/75 px-2 py-1 text-xs text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-70"
+        aria-label={like.liked ? "Remover curtida" : "Curtir publicação"}
+        aria-pressed={like.liked ?? undefined}
+        disabled={like.busy}
+        onClick={(event) => {
+          if (!isAuthenticated) {
+            router.push(`/login?redirect=${encodeURIComponent(pathname)}`);
+            return;
+          }
+          void like.toggle(event);
+        }}>
+        <Heart className={cn("h-3 w-3", like.liked && "fill-red-400 text-red-400")} />
+        {like.count}
+      </button>}
     </div>
   );
 }
