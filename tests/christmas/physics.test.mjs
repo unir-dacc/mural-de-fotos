@@ -107,3 +107,19 @@ test("the published assets match their manifest and provide mesh deformation dat
     assets: { ...manifest.assets, "tree.webp": { ...manifest.assets["tree.webp"], path: "../tree.webp" } },
   }), /Invalid graphics asset/);
 });
+
+test("snow globe contains its particles and dissipates the initial impulse", async () => {
+  const { createGlobeSnow, globeFloor, globeRadius } = await import("../../lib/christmas/globe-physics.ts");
+  const snow = createGlobeSnow(300, seededRandom(295));
+  const energy = () => snow.velocities.reduce((sum, velocity) => sum + velocity ** 2, 0);
+  const initial = energy();
+  for (let frame = 0; frame < 120; frame++) {
+    snow.step(frame % 12 === 0 ? .14 : 1 / 60, frame / 60);
+    for (let i = 0; i < snow.positions.length; i += 3) {
+      const [x, y, z] = snow.positions.subarray(i, i + 3);
+      assert.ok(y >= globeFloor - 1e-6);
+      assert.ok(Math.hypot(x, y, z) <= globeRadius + 1e-6);
+    }
+  }
+  assert.ok(energy() < initial * .04);
+});

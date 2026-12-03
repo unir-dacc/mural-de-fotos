@@ -12,6 +12,7 @@ const viewport = {
   width: Number(process.env.MURAL_VIEWPORT_WIDTH || 1920),
   height: Number(process.env.MURAL_VIEWPORT_HEIGHT || 1000),
 };
+const onlyGlobe = process.env.MURAL_BROWSER_TASK === "globe";
 const onlyGraphics = process.env.MURAL_BROWSER_TASK === "graphics";
 const onlyRegression = process.env.MURAL_BROWSER_TASK === "regression";
 const onlyPresets = process.env.MURAL_BROWSER_TASK === "presets";
@@ -70,6 +71,11 @@ function fixtureImage(index) {
 
 async function context(options = {}) {
   const browserContext = await browser.newContext({ viewport, deviceScaleFactor: 1, ...options });
+  const liked = new Set();
+  const withLikes = (post) => ({
+    ...post,
+    _count: { ...post._count, likes: post._count.likes + Number(liked.has(post.id)) },
+  });
   await browserContext.route(apiOrigin + "/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -101,12 +107,19 @@ async function context(options = {}) {
           meta: { currentPage: page, lastPage: 2 },
         });
       }
-      return respond({ data: url.searchParams.get("limit") === "16" ? [...data, privatePhoto] : data, meta: { currentPage: 1, lastPage: 1 } });
+      return respond({ data: (url.searchParams.get("limit") === "16" ? [...data, privatePhoto] : data).map(withLikes), meta: { currentPage: 1, lastPage: 1 } });
     }
-    if (url.pathname.endsWith("/liked")) return respond(null);
-    if (url.pathname.endsWith("/like")) return respond({ id: "curtida", userId: user.id });
+    if (url.pathname.endsWith("/liked")) return respond(liked.has(url.pathname.split("/")[2]) ? { id: "curtida" } : null);
+    if (url.pathname.endsWith("/like")) {
+      const id = url.pathname.split("/")[2];
+      if (onlyGlobe && id === "foto-4") return respond({}, 503);
+      if (method === "DELETE") liked.delete(id);
+      else if (method === "POST") liked.add(id);
+      else return respond({}, 405);
+      return respond({ id: "curtida", userId: user.id });
+    }
     if (url.pathname.endsWith("/comments")) return respond(posts[0].comments[0], 201);
-    if (url.pathname.startsWith("/posts/")) return respond(posts.find(({ id }) => id === url.pathname.split("/")[2]) || posts[0]);
+    if (url.pathname.startsWith("/posts/")) return respond(withLikes(posts.find(({ id }) => id === url.pathname.split("/")[2]) || posts[0]));
     return respond({}, 404);
   });
   return browserContext;
@@ -553,7 +566,158 @@ async function runGallery() {
 try {
   if (onlyHeader) await captureHeader();
   else if (onlyAutomatic) await verifyAutomatic();
+  else if (onlyGlobe) await verifyGlobe();
   else await runGallery();
 } finally {
   await browser.close();
+}
+
+async function verifyGlobe() {
+  async function open({ theme, mobile = false, reduced = false, noWebgl = false, month = december, record = false }) {
+    const session = await context({
+      colorScheme: theme, reducedMotion: reduced ? "reduce" : "no-preference",
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
+      isMobile: mobile, hasTouch: mobile,
+      recordVideo: record ? { dir: output, size: { width: 900, height: 625 } } : undefined,
+    });
+    const page = await session.newPage();
+    observe(page);
+    page.setDefaultTimeout(20000);
+    if (process.env.MURAL_TRACE === "1") page.on("console", (message) => console.log(message.type(), message.text()));
+    await page.addInitScript(({ token, noWebgl }) => {
+      localStorage.setItem("token", token);
+      if (!noWebgl) return;
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        return kind === "webgl2" ? null : getContext.call(this, kind, ...args);
+      };
+    }, { token, noWebgl });
+    await page.addInitScript((timestamp) => {
+      const NativeDate = Date;
+      const offset = timestamp - NativeDate.now();
+      globalThis.Date = new Proxy(NativeDate, {
+        construct(target, args) {
+          return new target(...(args.length ? args : [target.now() + offset]));
+        },
+        get(target, property) {
+          return property === "now" ? () => target.now() + offset : Reflect.get(target, property);
+        },
+      });
+    }, month.getTime());
+    await page.goto(home);
+    await page.locator("html." + theme).waitFor();
+    await page.locator(".photo-item").first().waitFor();
+    if (month === december) await page.locator('html[data-season="christmas"]').waitFor();
+    return { session, page };
+  }
+
+  const card = (page, id) => page.locator(".photo-item").filter({ has: page.locator('a[href*="' + id + '"]') });
+  const effect = (page) => page.locator("[data-snow-globe]");
+  const toggle = (page, id) => card(page, id).getByRole("button");
+  async function captureGlobe(page, name) {
+    await page.waitForFunction(() => {
+      const layer = document.querySelector("[data-snow-globe]");
+      const elapsed = layer?.getAnimations()[0]?.currentTime;
+      return typeof elapsed === "number" && elapsed >= (layer.dataset.snowGlobe === "still" ? 0 : 370) &&
+        parseFloat(getComputedStyle(layer).opacity) > .85;
+    });
+    await page.screenshot({ path: artwork(name), style: screenshotStyle });
+  }
+  const { session, page } = await open({ theme: "dark" });
+  const first = toggle(page, "foto-1");
+  const second = toggle(page, "foto-2");
+  assert.equal(await page.locator(".photo-item").count(), 8);
+  const sample = page.evaluate(() => new Promise((resolve) => {
+    const frames = [];
+    let previous = performance.now();
+    function tick(now) {
+      frames.push(now - previous);
+      previous = now;
+      if (frames.length < 35) requestAnimationFrame(tick);
+      else resolve({ frames: frames.length, averageMs: frames.reduce((a, b) => a + b, 0) / frames.length,
+        p95Ms: frames.sort((a, b) => a - b)[33] });
+    }
+    requestAnimationFrame(tick);
+  }));
+  await first.click();
+  await page.locator('[data-snow-globe="3d"]').waitFor();
+  assert.equal(await first.getAttribute("aria-pressed"), "true");
+  assert.equal(await first.innerText(), "4");
+  assert.equal(await effect(page).evaluate((node) => getComputedStyle(node).pointerEvents), "none");
+  await captureGlobe(page, "globo-galeria-escuro");
+
+  await second.click();
+  await effect(page).waitFor();
+  assert.equal(await effect(page).count(), 1);
+  assert.equal(await effect(page).locator("canvas:visible").count(), 1);
+  console.log("Frame time com oito publicações (Chromium, SwiftShader):", await sample);
+  await effect(page).waitFor({ state: "detached" });
+  await first.click();
+  await first.getByText("3", { exact: true }).waitFor();
+  assert.equal(await effect(page).count(), 0);
+
+  const failed = toggle(page, "foto-4");
+  const failedResponse = page.waitForResponse((response) => response.url().endsWith("foto-4/like"));
+  await failed.click();
+  assert.equal((await failedResponse).status(), 503);
+  assert.equal(await failed.innerText(), "3");
+  assert.equal(await effect(page).count(), 0);
+
+  await card(page, "foto-2").locator("a").click();
+  const modal = page.locator(".mural-photo-modal");
+  await modal.getByRole("button", { name: "4 Likes" }).waitFor();
+  assert.equal(await effect(page).count(), 0);
+  await modal.getByRole("button", { name: "4 Likes" }).click();
+  await modal.getByRole("button", { name: "3 Likes" }).waitFor();
+  assert.equal(await effect(page).count(), 0);
+  await modal.getByRole("button", { name: "3 Likes" }).click();
+  await effect(page).waitFor();
+  await captureGlobe(page, "globo-modal-escuro");
+  await page.goto(home + "/post/foto-3", { waitUntil: "domcontentloaded", timeout: 45000 });
+  await page.getByRole("button", { name: "3 Likes" }).click();
+  await page.locator('[data-snow-globe="3d"]').waitFor();
+  assert.equal(requests.filter(({ path, method }) => path === "/posts/foto-1/like" && method === "POST").length, 1);
+  assert.equal(requests.filter(({ path, method }) => path === "/posts/foto-1/like" && method === "DELETE").length, 1);
+  await session.close();
+
+  for (const scenario of [
+    { theme: "light", mobile: true, noWebgl: true, mode: "2d", name: "globo-mobile-claro" },
+    { theme: "light", noWebgl: true, mode: "2d", name: "globo-sem-webgl" },
+    { theme: "dark", reduced: true, mode: "still", name: "globo-movimento-reduzido" },
+    { theme: "light", month: july },
+  ]) {
+    const record = scenario.mobile && process.env.MURAL_RECORD_GLOBE === "1";
+    const { session, page } = await open({ ...scenario, record });
+    const globeAssets = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/christmas/")) globeAssets.push(request.url());
+    });
+    if (scenario.mode) {
+      await toggle(page, "foto-1").click();
+      await toggle(page, "foto-1").getByText("4", { exact: true }).waitFor();
+      await page.locator('[data-snow-globe="' + scenario.mode + '"]').waitFor();
+      const bounds = await effect(page).boundingBox();
+      const viewport = page.viewportSize();
+      assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= viewport.width + 1);
+      assert.ok(bounds.y + bounds.height <= viewport.height + 1);
+      await captureGlobe(page, scenario.name);
+    } else {
+      assert.equal(await toggle(page, "foto-1").count(), 0);
+      await card(page, "foto-1").locator("a").click();
+      const modal = page.locator(".mural-photo-modal");
+      await modal.getByRole("button", { name: "3 Likes" }).click();
+      await modal.getByRole("button", { name: "4 Likes" }).waitFor();
+      assert.equal(await effect(page).count(), 0);
+      assert.deepEqual(globeAssets, []);
+    }
+    const video = page.video();
+    if (video) await effect(page).waitFor({ state: "detached" });
+    await session.close();
+    if (video) {
+      await video.saveAs(path.join(output, "globo-mobile.webm"));
+      await video.delete();
+    }
+  }
+  assert.deepEqual(consoleErrors, []);
+  console.log("Globo validado na galeria, modal e página individual, com rejeição, remoção, fallback, movimento reduzido e fora de dezembro.");
 }
