@@ -20,6 +20,8 @@ export function SnowGlobeLike() {
   const { active, motion, manifest, quality } = useSeason();
   const [burst, setBurst] = useState<Burst | null>(null);
   const nextId = useRef(0);
+  const useCanvas = useRef(false);
+  const preferCanvas = useCallback(() => { useCanvas.current = true; }, []);
   const removal = useRef<number | undefined>(undefined);
   const finish = useCallback((id: number) => {
     if (id !== nextId.current) return;
@@ -29,7 +31,7 @@ export function SnowGlobeLike() {
     }, 900);
   }, []);
   useEffect(() => {
-    if (!active || !motion || levels[quality].detail < 2 ||
+    if (!active || !motion || useCanvas.current || levels[quality].detail < 2 ||
       matchMedia("(pointer: coarse) and (max-width: 767px)").matches) return;
     const idle = window.requestIdleCallback?.(() => {
       if ("WebGL2RenderingContext" in window) void import("./globe-webgl").catch(() => {});
@@ -57,17 +59,18 @@ export function SnowGlobeLike() {
   }, [active, motion, pathname]);
 
   if (!active || !burst) return null;
-  const detail = levels[quality].detail;
+  const detail = useCanvas.current ? 1 : levels[quality].detail;
   return createPortal(
-    <Globe key={`${motion}-${detail}`} onFinish={finish} burst={burst} motion={motion} detail={detail}
+    <Globe key={`${motion}-${detail}`} onFinish={finish} onSlowGraphics={preferCanvas} burst={burst} motion={motion} detail={detail}
       poster={assetUrl(manifest, "tree.webp")} hdr={assetUrl(manifest, "studio.hdr")} />,
     document.body,
   );
 }
 
-function Globe({ burst, motion, detail, poster, hdr, onFinish }: {
+function Globe({ burst, motion, detail, poster, hdr, onFinish, onSlowGraphics }: {
   burst: Burst; motion: boolean; detail: number; poster: string; hdr: string;
   onFinish: (id: number) => void;
+  onSlowGraphics: () => void;
 }) {
   const layer = useRef<HTMLDivElement>(null);
   const fallback = useRef<HTMLCanvasElement>(null);
@@ -130,6 +133,7 @@ function Globe({ burst, motion, detail, poster, hdr, onFinish }: {
     let frame = 0;
     let previous = 0;
     let played = 0;
+    let slowFrames = 0;
     let size = 0;
 
     function place() {
@@ -153,7 +157,8 @@ function Globe({ burst, motion, detail, poster, hdr, onFinish }: {
 
     function draw(now: number) {
       // A shader compilation or a stalled frame should not skip the entire reveal.
-      const deltaMs = previous ? Math.min(65, Math.max(0, now - previous)) : 0;
+      const frameMs = previous ? Math.max(0, now - previous) : 0;
+      const deltaMs = Math.min(65, frameMs);
       previous = now;
       played = Math.min(total, played + deltaMs);
       animation.currentTime = played;
@@ -166,6 +171,12 @@ function Globe({ burst, motion, detail, poster, hdr, onFinish }: {
       if (renderer.current) {
         try {
           renderer.current.draw(elapsed, delta, size);
+          // Ignore initial shader compilation and isolated hitches. Keep this
+          // burst intact and use Canvas 2D for future bursts in this visit.
+          if (rendered.current && elapsed > .25) {
+            slowFrames = frameMs >= 100 ? slowFrames + 1 : 0;
+            if (slowFrames === 5) onSlowGraphics();
+          }
           if (!rendered.current) {
             rendered.current = true;
             setMode("3d");
@@ -209,7 +220,7 @@ function Globe({ burst, motion, detail, poster, hdr, onFinish }: {
       window.visualViewport?.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("scroll", place);
     };
-  }, [burst, motion, onFinish]);
+  }, [burst, motion, onFinish, onSlowGraphics]);
 
   return (
     <div ref={layer} className="snow-globe-like" aria-hidden="true" data-snow-globe={motion ? mode : "still"}>
