@@ -28,7 +28,7 @@ import { useAuth } from "@/context/auth-context";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import api from "@/lib/api";
-import { handleLike } from "@/lib/handleLike";
+import { usePostLike } from "@/lib/use-post-like";
 import { handleAddComment } from "@/lib/handleAddComment";
 import {
   AlertDialog,
@@ -513,7 +513,8 @@ interface ActionsSectionProps {
   commentsCount: number;
   comment: string;
   isSubmitting: boolean;
-  onLikeClick: () => void;
+  onLikeClick: React.MouseEventHandler<HTMLButtonElement>;
+  likeBusy: boolean;
   onCommentChange: (value: string) => void;
   onSubmitComment: (e: React.FormEvent) => void;
 }
@@ -525,6 +526,7 @@ function ActionsSection({
   comment,
   isSubmitting,
   onLikeClick,
+  likeBusy,
   onCommentChange,
   onSubmitComment,
 }: ActionsSectionProps) {
@@ -544,6 +546,8 @@ function ActionsSection({
             liked ? "text-red-500" : ""
           }`}
           onClick={onLikeClick}
+          aria-pressed={liked}
+          disabled={likeBusy}
         >
           <Heart className={`h-4 w-4 mr-1 ${liked ? "fill-red-500" : ""}`} />
           {likesCount} {likesCount === 1 ? "Like" : "Likes"}
@@ -631,7 +635,7 @@ export function PhotoModal({ postId, onClose, isOpen }: PhotoModalProps) {
   const [token, setToken] = useState<string | null>(null);
   const [comment, setComment] = useState("");
   const [comments, setComments] = useState<PostComment[]>([]);
-  const [liked, setLiked] = useState(false);
+  const [liked, setLiked] = useState<boolean | null>(null);
   const [likesCount, setLikesCount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -642,6 +646,8 @@ export function PhotoModal({ postId, onClose, isOpen }: PhotoModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
+
+  const like = usePostLike(postId, likesCount, liked, token);
 
   const isOwner = user && photoData?.user?.id === user.id;
 
@@ -672,6 +678,7 @@ export function PhotoModal({ postId, onClose, isOpen }: PhotoModalProps) {
 
     const fetchPhotoData = async () => {
       setIsLoading(true);
+      setLiked(null);
       try {
         const savedToken = localStorage.getItem("token");
         setToken(savedToken || null);
@@ -701,7 +708,7 @@ export function PhotoModal({ postId, onClose, isOpen }: PhotoModalProps) {
             });
             setLiked(!!likeResponse.data);
           } catch {
-            setLiked(false);
+            setLiked(null);
           }
         }
 
@@ -773,19 +780,12 @@ export function PhotoModal({ postId, onClose, isOpen }: PhotoModalProps) {
     }
   };
 
-  const handleLikeClick = async () => {
+  const handleLikeClick: React.MouseEventHandler<HTMLButtonElement> = (event) => {
     if (!isAuthenticated) {
       router.push(`/login?redirect=${encodeURIComponent(pathname)}`);
       return;
     }
-
-    const result = await handleLike(postId, isAuthenticated, token);
-
-    if (result) {
-      const newLikedState = !liked;
-      setLiked(newLikedState);
-      setLikesCount((prev) => (newLikedState ? prev + 1 : prev - 1));
-    }
+    void like.toggle(event);
   };
 
   const handleDeletePost = async () => {
@@ -962,12 +962,13 @@ export function PhotoModal({ postId, onClose, isOpen }: PhotoModalProps) {
               />
 
               <ActionsSection
-                liked={liked}
-                likesCount={likesCount}
+                liked={Boolean(like.liked)}
+                likesCount={like.count}
                 commentsCount={photoData._count?.comments || 0}
                 comment={comment}
                 isSubmitting={isSubmitting}
                 onLikeClick={handleLikeClick}
+                likeBusy={like.busy}
                 onCommentChange={setComment}
                 onSubmitComment={handleSubmitComment}
               />

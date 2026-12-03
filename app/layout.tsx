@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import "@/styles/themes/christmas.css";
 import { SeasonalExperience } from "@/components/christmas/seasonal-experience";
+import { SnowGlobeLike } from "@/components/christmas/effects/snow-globe-like";
 import { SeasonalProvider } from "@/components/christmas/seasonal-provider";
 import { AuthProvider } from "@/context/auth-context";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -23,6 +24,7 @@ export default function RootLayout({
               <SeasonalProvider>
                 {children}
                 <SeasonalExperience />
+                <SnowGlobeLike />
               </SeasonalProvider>
             </AuthProvider>
           </ThemeProvider>

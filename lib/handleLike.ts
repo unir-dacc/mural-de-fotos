@@ -2,28 +2,16 @@
 
 import api from "@/lib/api";
 
-export const handleLike = async (
-  postId: number,
-  isAuthenticated: boolean,
-  token: string | null,
-) => {
-  if (!isAuthenticated || !token) {
-    return null;
-  }
+export async function handleLike(postId: string, token: string, wasLiked: boolean) {
+  const url = "posts/" + postId + "/like";
+  const config = { headers: { Authorization: "Bearer " + token } };
 
   try {
-    const response = await api.post(
-      `posts/${postId}/like`,
-      {},
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      },
-    );
-    return response.data;
+    if (wasLiked) await api.delete(url, config);
+    else await api.post(url, {}, config);
+    return true;
   } catch (error) {
-    console.error("Erro ao curtir post:", error);
-    return null;
+    console.error("Erro ao atualizar curtida:", error);
+    return false;
   }
-};
+}

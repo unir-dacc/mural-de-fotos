@@ -1,0 +1,95 @@
+.snow-globe-like {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 6px 14px #060f0c77);
+  contain: layout style;
+}
+
+.snow-globe-illustration,
+.snow-globe-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.snow-globe-glass {
+  position: absolute;
+  inset: 7% 11% 15%;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid #f3fbffb5;
+  background:
+    radial-gradient(ellipse at 28% 16%, #fff9 0%, transparent 24%),
+    radial-gradient(ellipse at 62% 66%, #20423bbb, #45665a6b 59%, #a3d9e797 98%);
+  box-shadow: inset 0 0 14px #d5eff499, inset 0 -9px 15px #071f209e;
+}
+
+.snow-globe-glass::after {
+  content: "";
+  position: absolute;
+  inset: 6% 7%;
+  border-radius: 50%;
+  border-left: 3px solid #ffffff64;
+  border-top: 2px solid #ffffffb5;
+  transform: rotate(-30deg);
+  mask-image: linear-gradient(#000, transparent 56%);
+}
+
+.snow-globe-glass img {
+  position: absolute;
+  height: 75%;
+  width: auto;
+  bottom: 11%;
+  left: 14%;
+  object-fit: contain;
+  filter: drop-shadow(2px 4px 5px #031c16b5);
+}
+
+.snow-globe-ground {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: 6%;
+  height: 19%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 40% 15%, #f1faf6, #bdd0d4 60%, #697d83);
+}
+
+.snow-globe-base {
+  position: absolute;
+  inset: 78% 20% 6%;
+  border-radius: 32% 32% 32% 32% / 20% 20% 33% 33%;
+  border-top: 3px solid #dfb875;
+  border-bottom: 3px solid #8a612b;
+  background: linear-gradient(100deg, #152c27, #3d6553 26%, #28453a 48%, #142823 89%);
+  box-shadow: inset 0 2px #ffe0a37d, inset 0 -3px #0e201b, 0 8px 10px #060f0c75;
+}
+
+.snow-globe-heart {
+  position: absolute;
+  left: 58%;
+  bottom: 27%;
+  width: 31%;
+  aspect-ratio: 1;
+  clip-path: shape(from 50% 88%, curve to 6% 30% with 40% 77% / -2% 52%, curve to 50% 22% with 13% 7% / 35% 4%, curve to 94% 30% with 65% 4% / 87% 7%, curve to 50% 88% with 102% 52% / 60% 77%, close);
+  background: radial-gradient(ellipse at 28% 22%, #ffe0cc 1%, #fb8291 15%, #df3156 34%, #9f1236 66%, #540c26 91%);
+  animation: snow-globe-heart-rise 440ms cubic-bezier(.18,.86,.3,1.3) both;
+}
+
+@supports not (clip-path: shape(from 50% 88%, close)) {
+  .snow-globe-heart {
+    clip-path: polygon(50% 89%, 15% 58%, 5% 37%, 7% 23%, 17% 13%, 32% 10%, 44% 15%, 50% 22%, 56% 15%, 68% 10%, 83% 13%, 93% 23%, 95% 37%, 85% 58%);
+  }
+}
+
+@keyframes snow-globe-heart-rise {
+  from { opacity: 0; transform: translateY(28%) scale(.3); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.snow-globe-like[data-snow-globe="still"] .snow-globe-heart {
+  animation: none;
+}

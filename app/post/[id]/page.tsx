@@ -26,7 +26,7 @@ import { useAuth } from "@/context/auth-context";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import api from "@/lib/api";
-import { handleLike } from "@/lib/handleLike";
+import { usePostLike } from "@/lib/use-post-like";
 import { handleAddComment } from "@/lib/handleAddComment";
 import Header from "@/components/header";
 import {
@@ -48,8 +48,8 @@ export default function PostPage() {
   const [token, setToken] = useState<string | null>(null);
   const [comment, setComment] = useState("");
   const [comments, setComments] = useState<any[]>([]);
-  const [liked, setLiked] = useState(false);
-  const [likesCount, setLikesCount] = useState(0);
+  const [initialLiked, setLiked] = useState<boolean | null>(null);
+  const [initialCount, setLikesCount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [photoData, setPhotoData] = useState<any>(null);
@@ -67,6 +67,9 @@ export default function PostPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [imageError, setImageError] = useState(false);
 
+  const like = usePostLike(String(id), initialCount, initialLiked, token);
+  const { liked, count: likesCount } = like;
+
   // Verificar se o usuário atual é o proprietário do post
   const isOwner = user && photoData?.user?.id === user.id;
 
@@ -83,6 +86,7 @@ export default function PostPage() {
   useEffect(() => {
     const fetchPhotoData = async () => {
       setIsLoading(true);
+      setLiked(null);
       try {
         const savedToken = localStorage.getItem("token");
         setToken(savedToken);
@@ -128,7 +132,7 @@ export default function PostPage() {
             setLiked(!!likeResponse.data);
           } catch (error) {
             console.error("Erro ao verificar like:", error);
-            setLiked(false);
+            setLiked(null);
           }
         }
       } catch (error) {
@@ -214,23 +218,12 @@ export default function PostPage() {
     }
   };
 
-  const handleLikeClick = async () => {
-    const currentPath = `/post/${id}`;
-
-    // Verificar autenticação diretamente aqui
+  const handleLikeClick: React.MouseEventHandler<HTMLButtonElement> = (event) => {
     if (!isAuthenticated) {
-      router.push(`/login?redirect=${encodeURIComponent(currentPath)}`);
+      router.push(`/login?redirect=${encodeURIComponent(`/post/${id}`)}`);
       return;
     }
-
-    // Chamar a função utilitária sem passar o router
-    const result = await handleLike(id as string, isAuthenticated, token);
-
-    if (result) {
-      const newLikedState = !liked;
-      setLiked(newLikedState);
-      setLikesCount((prev) => (newLikedState ? prev + 1 : prev - 1));
-    }
+    void like.toggle(event);
   };
 
   // Controles de vídeo
@@ -570,6 +563,8 @@ export default function PostPage() {
                     size="sm"
                     className={`flex items-center ${liked ? "text-red-500" : ""}`}
                     onClick={handleLikeClick}
+                    aria-pressed={Boolean(liked)}
+                    disabled={like.busy}
                   >
                     <Heart
                       className={`h-5 w-5 mr-1 ${liked ? "fill-red-500" : ""}`}
@@ -661,6 +656,8 @@ export default function PostPage() {
                       size="sm"
                       className={`flex items-center ${liked ? "text-red-500" : ""}`}
                       onClick={handleLikeClick}
+                      aria-pressed={Boolean(liked)}
+                      disabled={like.busy}
                     >
                       <Heart
                         className={`h-5 w-5 mr-1 ${liked ? "fill-red-500" : ""}`}
