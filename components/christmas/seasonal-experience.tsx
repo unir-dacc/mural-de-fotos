@@ -10,6 +10,7 @@ import { levels, type Preset } from "@/lib/christmas/preferences";
 import type { PerformanceSample } from "./graphics-engine";
 import { useSeason } from "./seasonal-provider";
 
+const SnowLite = dynamic(() => import("./snow-lite"), { ssr: false });
 const GraphicsCanvas = dynamic(() => import("./graphics-canvas"), { ssr: false });
 const DebugPanel = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_CHRISTMAS_DEBUG === "true"
   ? dynamic(() => import("./graphics-debug"), { ssr: false }) : null;
@@ -67,7 +68,9 @@ function HybridDecoration() {
               if (DebugPanel) setDebug((current) => ({ ...current, preset: "Auto" }));
             }} />
         ) : (
-          <div data-christmas-mode={effective.toLowerCase()} className={animated ? "christmas-flurries" : undefined} />
+          <div data-christmas-mode={effective.toLowerCase()}>
+            {animated && <SnowLite dark={resolvedTheme === "dark"} />}
+          </div>
         )}
       </div>
       {DebugPanel && <DebugPanel settings={debug} onChange={(patch) => {

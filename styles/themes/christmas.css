@@ -140,23 +140,21 @@
   display: none;
 }
 @media (min-width: 1680px) {
-  .christmas-ambient canvas {
+  .christmas-ambient canvas:not(.christmas-snow-lite) {
     display: block;
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    mask-image: linear-gradient(90deg, #000 0, #000 calc((100% - 1536px) / 2 - 18px), transparent calc((100% - 1536px) / 2), transparent calc((100% + 1536px) / 2), #000 calc((100% + 1536px) / 2 + 18px));
   }
 }
 
-.christmas-flurries::before {
+.christmas-ambient .christmas-snow-lite {
+  display: block;
   position: absolute;
-  content: "";
-  inset: 24px 0 0;
-  background: radial-gradient(circle at 11px 17px, #d4af73a6 1px, transparent 2px) 0 0 / 143px 131px;
-  mask-image: linear-gradient(90deg, #000, transparent 13% 87%, #000);
-  animation: christmas-flurry 12s linear infinite;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .christmas-meter {
@@ -169,10 +167,6 @@
   color: #faf7f0;
   font: .75rem/1.5 ui-monospace, monospace;
   white-space: pre-line;
-}
-
-@keyframes christmas-flurry {
-  to { background-position: 143px 131px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
