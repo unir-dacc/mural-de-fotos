@@ -123,3 +123,24 @@ test("snow globe contains its particles and dissipates the initial impulse", asy
   }
   assert.ok(energy() < initial * .04);
 });
+
+test("snow budgets are deterministic and allocate 50/35/15 depth layers", async () => {
+  const { snowfallCount, snowPlaneCounts, snowfallSeeds } = await import("../../lib/christmas/snow-layers.ts");
+  assert.equal(snowfallCount(2400), 2765);
+  assert.equal(snowfallCount(14000), 16128);
+  assert.deepEqual(snowPlaneCounts(1000), [500, 350, 150]);
+  const seeds = snowfallSeeds(1000, seededRandom(7751));
+  assert.deepEqual(seeds, snowfallSeeds(1000, seededRandom(7751)));
+  const foregroundXs = Array.from({ length: 150 }, (_, i) => seeds[(i + 850) * 4]);
+  assert.ok(foregroundXs.filter(x => x < .22 || x > .78).length > 95);
+});
+
+test("snow repulsion persists at a stationary pointer and fades with distance", async () => {
+  const { snowPointerForce } = await import("../../lib/christmas/snow-layers.ts");
+  const near = snowPointerForce(24, 115, .8);
+  assert.ok(near > .4);
+  assert.equal(near, snowPointerForce(24, 115, .8));
+  assert.ok(snowPointerForce(75, 115, .8) < near);
+  assert.equal(snowPointerForce(116, 115, .8), 0);
+  assert.equal(snowPointerForce(24, 115, 0), 0);
+});

@@ -98,7 +98,7 @@ function onFilterChangeSearchWrapper(
 
 function PageIntro() {
   return (
-    <div className="text-center mb-8">
+    <div className="text-center mb-8" data-snow-protect>
       <h1 className="text-3xl font-bold mb-3">
         Mural de Fotos - Ciência da Computação UNIR
       </h1>
@@ -171,7 +171,7 @@ export default function Home() {
       <main className="container mx-auto px-4 py-6">
         <PageIntro />
 
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6" data-snow-protect>
           <SearchBar value={searchQuery} onChange={setSearchQuery} />
 
           <Filters

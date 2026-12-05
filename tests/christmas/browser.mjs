@@ -12,6 +12,7 @@ const viewport = {
   width: Number(process.env.MURAL_VIEWPORT_WIDTH || 1920),
   height: Number(process.env.MURAL_VIEWPORT_HEIGHT || 1000),
 };
+const onlySnow = process.env.MURAL_BROWSER_TASK === "snow";
 const onlyGlobe = process.env.MURAL_BROWSER_TASK === "globe";
 const onlyGraphics = process.env.MURAL_BROWSER_TASK === "graphics";
 const onlyRegression = process.env.MURAL_BROWSER_TASK === "regression";
@@ -69,6 +70,12 @@ function fixtureImage(index) {
     ${peaks}<rect width="100%" height="100%" opacity=".17" filter="url(#grain)"/></svg>`;
 }
 
+const nasaPhotoIds = ["as17-148-22727", "as11-40-5878", "as11-40-5931", "as11-40-5868", "6901250", "as17-145-22162"];
+const photoDirectory = process.env.MURAL_SNOW_PHOTOS;
+const snowPhotos = onlySnow && photoDirectory
+  ? await Promise.all(nasaPhotoIds.map(id => readFile(path.join(photoDirectory, id + ".jpg"))))
+  : null;
+
 async function context(options = {}) {
   const browserContext = await browser.newContext({ viewport, deviceScaleFactor: 1, ...options });
   const liked = new Set();
@@ -89,7 +96,12 @@ async function context(options = {}) {
     const respond = (json, status = 200) => route.fulfill({ json, status, headers });
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
     const image = /^\/images\/(\d+)\.svg$/.exec(url.pathname);
-    if (image) return route.fulfill({ body: fixtureImage(Number(image[1])), contentType: "image/svg+xml", headers });
+    if (image) {
+      const index = Number(image[1]);
+      return route.fulfill(snowPhotos
+        ? { body: snowPhotos[index % snowPhotos.length], contentType: "image/jpeg", headers }
+        : { body: fixtureImage(index), contentType: "image/svg+xml", headers });
+    }
     if (url.pathname === "/test-video.mp4") return route.fulfill({ body: videoFixture, contentType: "video/mp4", headers });
     if (url.pathname === "/auths/login") return respond({ accessToken: token });
     if (url.pathname === "/users" && method === "POST") return respond({}, 201);
@@ -567,6 +579,7 @@ try {
   if (onlyHeader) await captureHeader();
   else if (onlyAutomatic) await verifyAutomatic();
   else if (onlyGlobe) await verifyGlobe();
+  else if (onlySnow) await verifySnow();
   else await runGallery();
 } finally {
   await browser.close();
@@ -720,4 +733,128 @@ async function verifyGlobe() {
   }
   assert.deepEqual(consoleErrors, []);
   console.log("Globo validado na galeria, modal e página individual, com rejeição, remoção, fallback, movimento reduzido e fora de dezembro.");
+}
+
+async function verifySnow() {
+  const baseline = process.env.MURAL_SNOW_BASELINE === "1";
+  const measurements = [];
+  const desktop = { width: 1920, height: 1000 };
+  const mobile = { width: 390, height: 844 };
+
+  async function open({ theme, small = false, noWebgl = false, reduced = false, video = false }) {
+    const session = await context({
+      viewport: small ? mobile : desktop, colorScheme: theme,
+      isMobile: small, hasTouch: small, reducedMotion: reduced ? "reduce" : "no-preference",
+      recordVideo: video ? { dir: output, size: { width: 390, height: 844 } } : undefined,
+    });
+    const page = await session.newPage();
+    observe(page);
+    page.setDefaultTimeout(35000);
+    if (noWebgl) {
+      await page.addInitScript(() => {
+        const original = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+          return kind === "webgl2" ? null : original.call(this, kind, ...args);
+        };
+      });
+    }
+    await page.clock.setFixedTime(december);
+    await page.goto(home, { waitUntil: "domcontentloaded", timeout: 90000 });
+    await page.locator("html." + theme + '[data-season="christmas"]').waitFor();
+    await page.waitForFunction(() => [...document.querySelectorAll(".photo-item img")].slice(0, 4)
+      .filter(img => img.naturalWidth > 0).length >= 3);
+    return { page, session };
+  }
+
+  for (const theme of ["dark", "light"]) {
+    const { page, session } = await open({ theme });
+    const debug = page.locator("details.christmas-meter");
+    await debug.locator("summary").click();
+    if (process.env.MURAL_SNOW_TRACE === "1") {
+      page.on("console", (message) => console.log(message.type(), message.text()));
+      await debug.getByLabel("Diagnóstico GLSL no console").check();
+    }
+    const preset = debug.getByLabel("Preset");
+    for (const quality of theme === "dark" ? ["Medium", "High"] : ["Medium"]) {
+      await preset.selectOption(quality);
+      await page.locator('[data-christmas-mode="webgl2"]').waitFor({ state: "attached" }).catch(async (error) => {
+        console.error(await page.locator(".christmas-ambient").evaluate((node) =>
+          [...node.querySelectorAll("[data-christmas-mode]")].map(element => ({ ...element.dataset }))), consoleErrors);
+        throw error;
+      });
+      await page.waitForFunction((name) => {
+        const data = document.querySelector("[data-performance]")?.getAttribute("data-performance");
+        return data && JSON.parse(data).preset === name;
+      }, quality, { timeout: 90000 });
+      const sample = JSON.parse(await debug.locator("[data-performance]").getAttribute("data-performance"));
+      measurements.push({ theme, ...sample });
+      assert.equal(sample.particles, baseline ? (quality === "Medium" ? 1536 : 2816) : (quality === "Medium" ? 2765 : 5069));
+      if (quality === "Medium") {
+        await page.mouse.move(28, 500);
+        await page.screenshot({ path: artwork("desktop-" + theme), style: screenshotStyle });
+        await page.locator(".photo-item > a").first().click();
+        const modal = page.locator(".mural-photo-modal");
+        await modal.locator("img").first().waitFor();
+        await modal.locator(":scope > div").first().evaluate(async (panel) => {
+          await Promise.allSettled(panel.getAnimations().map(animation => animation.finished));
+          await Promise.allSettled([...panel.querySelectorAll("img")].map(image => image.decode()));
+        });
+        await page.screenshot({ path: artwork("modal-" + theme), style: screenshotStyle });
+        await page.keyboard.press("Escape");
+        await modal.waitFor({ state: "detached" });
+        assert.equal(await page.locator(".photo-item").count(), 8);
+        await page.mouse.wheel(0, 660);
+        await page.waitForFunction(() => scrollY > 100);
+        await page.screenshot({ path: artwork("scroll-" + theme), style: screenshotStyle });
+        await page.evaluate(() => scrollTo(0, 0));
+      }
+    }
+    await session.close();
+    await writeFile(path.join(output, "snow-metrics.json"), JSON.stringify({ chrome: browser.version(), desktop, measurements }, null, 2));
+  }
+
+  for (const scenario of [
+    { name: "mobile", theme: "light", small: true, video: process.env.MURAL_RECORD_SNOW === "1" },
+    { name: "no-webgl", theme: "dark", noWebgl: true },
+    { name: "reduced", theme: "dark", reduced: true },
+  ]) {
+    const { page, session } = await open(scenario);
+    const lite = page.locator(".christmas-snow-lite");
+    if (scenario.reduced) {
+      await page.locator('[data-christmas-mode="fallback"]').waitFor({ state: "attached" });
+      assert.equal(await lite.count(), 0);
+    } else {
+      await page.locator('[data-christmas-mode="lite"]').waitFor({ state: "attached" });
+      if (!baseline) {
+        await lite.waitFor();
+        const maskSample = await lite.evaluate((node) => {
+          const rect = document.querySelector(".photo-item").getBoundingClientRect();
+          const ctx = node.getContext("2d");
+          const scale = node.width / node.clientWidth;
+          const image = ctx.getImageData(Math.round(rect.left * scale) + 5, Math.round(rect.top * scale) + 5,
+            Math.round(rect.width * scale) - 10, Math.round(rect.height * scale) - 10);
+          return image.data.some((value, i) => i % 4 === 3 && value > 0);
+        });
+        assert.equal(maskSample, false, "Canvas snow must not tint the photo");
+        const count = Number(await lite.getAttribute("data-snow-particles"));
+        const frame = await measureStandard(page);
+        measurements.push({ mode: scenario.name, particles: count, fps: frame.fps, frameTime: frame.frameTime, p95: frame.p95,
+          calls: null, renderer: "Canvas 2D" });
+      }
+    }
+    await page.screenshot({ path: artwork(scenario.name), style: screenshotStyle });
+    const video = page.video();
+    if (video) {
+      await page.waitForTimeout(1500);
+      await page.mouse.wheel(0, 730);
+      await page.waitForTimeout(1600);
+    }
+    await session.close();
+    if (video) {
+      await video.saveAs(path.join(output, "snow-mobile.webm"));
+      await video.delete();
+    }
+  }
+  assert.deepEqual(consoleErrors, []);
+  await writeFile(path.join(output, "snow-metrics.json"), JSON.stringify({ chrome: browser.version(), desktop, measurements }, null, 2));
 }

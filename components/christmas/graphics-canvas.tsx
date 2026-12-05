@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AssetManifest } from "@/lib/christmas/asset-manifest";
 import type { Graphics } from "@/lib/christmas/preferences";
+import SnowLite from "./snow-lite";
 import { disposeTree, loadTree, type TreeAssets } from "./asset-loader";
 import { createGraphics, type GraphicsFailure, type PerformanceSample } from "./graphics-engine";
 
@@ -113,6 +114,7 @@ export default function GraphicsCanvas(props: Props) {
   return (
     <div data-christmas-mode={ready ? "webgl2" : failure ? "fallback" : "loading"}
       data-graphics-failure={failure ?? undefined}>
+      {(failure || !ready) && props.motion && <SnowLite dark={props.dark} />}
       <canvas key={attempt} ref={canvas} className={ready ? "christmas-canvas-ready" : "christmas-canvas-loading"} />
     </div>
   );

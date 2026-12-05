@@ -1,0 +1,78 @@
+{
+  "chrome": "158.0.8127.107",
+  "desktop": {
+    "width": 1920,
+    "height": 1000
+  },
+  "measurements": [
+    {
+      "theme": "dark",
+      "preset": "Medium",
+      "fps": 4.425531914893617,
+      "frameTime": 225.96153846153845,
+      "p95": 1135,
+      "renderTime": 13.653846153846153,
+      "calls": 69,
+      "triangles": 98300,
+      "particles": 2765,
+      "geometries": 53,
+      "textures": 6,
+      "width": 1920,
+      "height": 1000,
+      "dpr": 1,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "theme": "dark",
+      "preset": "High",
+      "fps": 1.3460963206700567,
+      "frameTime": 742.8888888888889,
+      "p95": 4055,
+      "renderTime": 40.111111111111114,
+      "calls": 69,
+      "triangles": 124876,
+      "particles": 5069,
+      "geometries": 53,
+      "textures": 6,
+      "width": 1920,
+      "height": 1000,
+      "dpr": 1,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "theme": "light",
+      "preset": "Medium",
+      "fps": 3.4788658897199514,
+      "frameTime": 287.45,
+      "p95": 903,
+      "renderTime": 15.6,
+      "calls": 69,
+      "triangles": 98300,
+      "particles": 2765,
+      "geometries": 53,
+      "textures": 6,
+      "width": 1920,
+      "height": 1000,
+      "dpr": 1,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "mode": "mobile",
+      "particles": 260,
+      "fps": 63.04176516942474,
+      "frameTime": 15.8625,
+      "p95": 18,
+      "calls": null,
+      "renderer": "Canvas 2D"
+    },
+    {
+      "mode": "no-webgl",
+      "particles": 480,
+      "fps": 37.825059101654844,
+      "frameTime": 26.4375,
+      "p95": 20,
+      "calls": null,
+      "renderer": "Canvas 2D"
+    }
+  ]
+}

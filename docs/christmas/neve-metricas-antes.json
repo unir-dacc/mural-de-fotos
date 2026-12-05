@@ -1,0 +1,60 @@
+{
+  "chrome": "158.0.8127.107",
+  "desktop": {
+    "width": 1920,
+    "height": 1000
+  },
+  "measurements": [
+    {
+      "theme": "dark",
+      "preset": "Medium",
+      "fps": 11.97365795250449,
+      "frameTime": 83.51666666666667,
+      "p95": 855,
+      "renderTime": 1.75,
+      "calls": 53,
+      "triangles": 55136,
+      "particles": 1536,
+      "geometries": 53,
+      "textures": 5,
+      "width": 1920,
+      "height": 1000,
+      "dpr": 1,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "theme": "dark",
+      "preset": "High",
+      "fps": 2.2244191794364805,
+      "frameTime": 449.55555555555554,
+      "p95": 4156,
+      "renderTime": 20.88888888888889,
+      "calls": 69,
+      "triangles": 124876,
+      "particles": 2816,
+      "geometries": 53,
+      "textures": 5,
+      "width": 1920,
+      "height": 1000,
+      "dpr": 1,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "theme": "light",
+      "preset": "Medium",
+      "fps": 9.185656244479775,
+      "frameTime": 108.86538461538461,
+      "p95": 1358,
+      "renderTime": 2.25,
+      "calls": 69,
+      "triangles": 98300,
+      "particles": 1536,
+      "geometries": 53,
+      "textures": 5,
+      "width": 1920,
+      "height": 1000,
+      "dpr": 1,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    }
+  ]
+}

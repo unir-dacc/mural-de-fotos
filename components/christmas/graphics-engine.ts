@@ -8,6 +8,7 @@ import type { Graphics } from "@/lib/christmas/preferences";
 import { damp, windField } from "@/lib/christmas/physics";
 import { bendMaterial, bendUniforms, moveUniforms } from "./vegetation";
 import { createGifts, createLights, createTreeDecor, glowTexture } from "./decorations";
+import { snowfallCount } from "@/lib/christmas/snow-layers";
 import { createSnow } from "./snowfall";
 import { disposeObjects } from "./dispose-graphics";
 import type { TreeAssets } from "./asset-loader";
@@ -105,8 +106,8 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
       contactShadow(glow, dark ? .79 : .64));
     scene.add(stand);
   }
-  const snowCount = Math.round(graphics.particles * .64);
-  const snow = createSnow(snowCount, !dark);
+  const snowCount = snowfallCount(graphics.particles);
+  const snow = createSnow(canvas, snowCount, !dark, requestFrame);
   snow.uniforms.uAtmosphere.value = graphics.atmosphere;
   scene.add(snow.points);
 
@@ -167,6 +168,8 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     snow.uniforms.uScale.value = dpr;
+    snow.uniforms.uSize.value.set(width, height);
+    renderer.getDrawingBufferSize(snow.uniforms.uBuffer.value);
     requestFrame();
   }
 
@@ -211,8 +214,9 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
       bulbs.update(uniforms);
     }
     snow.uniforms.uTime.value = time;
-    snow.uniforms.uWind.value.copy(wind);
-    snow.uniforms.uPointer.value.copy(forcePointer);
+    snow.uniforms.uWind.value.lerp(wind, 1 - Math.exp(-dt * 3.2));
+    snow.uniforms.uCursor.value.set((pointerNdc.x + 1) * width / 2, (1 - pointerNdc.y) * height / 2);
+    snow.uniforms.uParallax.value.set(camera.position.x - cameraPosition.x, camera.position.y - cameraPosition.y).multiplyScalar(6);
     snow.uniforms.uInteraction.value = pointerStrength;
     snow.uniforms.uTurbulence.value = graphics.turbulence;
     if (renderer.shadowMap.enabled && time - lastShadow >= 1 / 30) {
@@ -309,6 +313,7 @@ export function createGraphics(canvas: HTMLCanvasElement, options: Options) {
       window.removeEventListener("blur", leavePointer);
       document.removeEventListener("visibilitychange", visibility);
       canvas.removeEventListener("webglcontextlost", loseContext);
+      snow.dispose();
       glow.dispose();
       key.shadow.dispose();
       disposeObjects(scene);
